@@ -8,7 +8,8 @@ Spring Boot 3.2.x / Java 17 backend for caretakers who book patient transport to
 - `POST /api/auth/login` — returns a signed JWT
 - `GET /api/hospitals` — lists hospitals
 - `GET /api/slots?date=yyyy-MM-dd` — lists future pickup slots with remaining capacity
-- `POST /api/bookings` — books one ride or a round trip for a patient
+- `GET /api/bookings` — lists the authenticated caretaker's bookings with statuses, newest first
+- `POST /api/bookings` — books one ride or a round trip for a patient, stores the patient map coordinates, and charges ₹800 per 2-hour ride
 
 No cancel, reschedule, payments, driver app, tracking, or notifications.
 
@@ -50,8 +51,10 @@ java -jar target/care-ride-0.0.1-SNAPSHOT.jar
 ```
 
 Flyway applies `V1__init.sql` and `V2__seed.sql`: three hospitals, one admin
-(`admin@careride.com` / `Admin@123`), and 30-minute slots from 06:00 to 20:00
-for the next 14 days with capacity 3. Hibernate uses `ddl-auto: validate`.
+(`admin@careride.com` / `Admin@123`). `V3` adds Tricity hospitals; `V4` replaces
+future 30-minute slots with 2-hour slots from 06:00 to 20:00 for the next 14 days
+with capacity 3; `V5` adds patient latitude/longitude and the ₹800-per-2-hour-ride
+fare to bookings; `V6` adds the complete house address. Hibernate uses `ddl-auto: validate`.
 The migrations are PostgreSQL-specific; if the target database already has a
 Flyway history from MySQL, use a fresh database or repair that history.
 
@@ -99,17 +102,20 @@ curl -s "$BASE/api/hospitals" -H "Authorization: Bearer $TOKEN"
 DATE=$(date -v+1d +%F)
 curl -s "$BASE/api/slots?date=$DATE" -H "Authorization: Bearer $TOKEN"
 
-# 5. One-way booking
-curl -s -X POST "$BASE/api/bookings" \
-  -H "Authorization: Bearer $TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"hospitalId":1,"patientName":"Asha Verma","patientPhone":"9876543211","homeAddress":"12 Main Street, Bengaluru","mobilityNeed":"WALKING","notes":"","rides":[{"direction":"HOME_TO_HOSPITAL","slotId":10}]}'
+# 5. List my previous bookings
+curl -s "$BASE/api/bookings" -H "Authorization: Bearer $TOKEN"
 
-# 6. Round trip (return slot must start after the pickup slot ends)
+# 6. One-way booking
 curl -s -X POST "$BASE/api/bookings" \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
-  -d '{"hospitalId":1,"patientName":"Asha Verma","patientPhone":"9876543211","homeAddress":"12 Main Street, Bengaluru","mobilityNeed":"WHEELCHAIR","notes":"Need wheelchair","rides":[{"direction":"HOME_TO_HOSPITAL","slotId":10},{"direction":"HOSPITAL_TO_HOME","slotId":16}]}'
+  -d '{"hospitalId":1,"patientName":"Asha Verma","patientPhone":"9876543211","homeAddress":"Sector 12, Chandigarh","houseAddress":"House 245, Block C","patientLatitude":30.7415,"patientLongitude":76.7685,"mobilityNeed":"WALKING","notes":"","rides":[{"direction":"HOME_TO_HOSPITAL","slotId":10}]}'
+
+# 7. Round trip (return slot must start after the pickup slot ends)
+curl -s -X POST "$BASE/api/bookings" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"hospitalId":1,"patientName":"Asha Verma","patientPhone":"9876543211","homeAddress":"Sector 12, Chandigarh","houseAddress":"House 245, Block C","patientLatitude":30.7415,"patientLongitude":76.7685,"mobilityNeed":"WHEELCHAIR","notes":"Need wheelchair","rides":[{"direction":"HOME_TO_HOSPITAL","slotId":10},{"direction":"HOSPITAL_TO_HOME","slotId":16}]}'
 ```
 
 Also see `api-requests.http`.

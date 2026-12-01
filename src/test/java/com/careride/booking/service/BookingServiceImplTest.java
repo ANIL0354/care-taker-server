@@ -27,6 +27,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -82,10 +83,11 @@ class BookingServiceImplTest {
                 new RideResponse(Direction.HOME_TO_HOSPITAL, slot.getStartTime(), slot.getEndTime()));
         when(bookingMapper.toResponse(any(Booking.class), eq("City General Hospital"), anyList()))
                 .thenReturn(new BookingResponse(100L, "City General Hospital", "Asha Verma", "9876543210",
-                        "12 Main Street", MobilityNeed.WALKING, List.of(), BookingStatus.CONFIRMED));
+                        "12 Main Street", "House 12", 30.7415, 76.7685, new BigDecimal("800.00"),
+                        MobilityNeed.WALKING, List.of(), BookingStatus.CONFIRMED, "None", LocalDateTime.of(2026, 11, 28, 7, 30)));
 
         BookingResponse response = service.book(EMAIL, new BookingRequest(
-                2L, "Asha Verma", "9876543210", "12 Main Street", MobilityNeed.WALKING, "None",
+                2L, "Asha Verma", "9876543210", "12 Main Street", "House 12", 30.7415, 76.7685, MobilityNeed.WALKING, "None",
                 List.of(new RideRequest(Direction.HOME_TO_HOSPITAL, 10L))));
 
         assertThat(response.id()).isEqualTo(100L);
@@ -105,7 +107,7 @@ class BookingServiceImplTest {
         when(timeSlotRepository.incrementBookedCount(10L)).thenReturn(0);
 
         assertThatThrownBy(() -> service.book(EMAIL, new BookingRequest(
-                2L, "Asha Verma", "9876543210", "12 Main Street", MobilityNeed.WALKING, null,
+                2L, "Asha Verma", "9876543210", "12 Main Street", "House 12", 30.7415, 76.7685, MobilityNeed.WALKING, null,
                 List.of(new RideRequest(Direction.HOME_TO_HOSPITAL, 10L)))))
                 .isInstanceOf(SlotFullException.class)
                 .hasMessage("Slot is full: 10");
@@ -124,8 +126,8 @@ class BookingServiceImplTest {
         when(rideRepository.existsBySlotIdAndBooking_Caretaker_Email(10L, EMAIL)).thenReturn(false);
         when(rideRepository.existsBySlotIdAndBooking_Caretaker_Email(11L, EMAIL)).thenReturn(false);
 
-        BookingRequest request = new BookingRequest(2L, "Asha Verma", "9876543210", "12 Main Street",
-                MobilityNeed.WHEELCHAIR, "", List.of(
+        BookingRequest request = new BookingRequest(2L, "Asha Verma", "9876543210", "12 Main Street", "House 12",
+                30.7415, 76.7685, MobilityNeed.WHEELCHAIR, "", List.of(
                 new RideRequest(Direction.HOME_TO_HOSPITAL, 10L),
                 new RideRequest(Direction.HOSPITAL_TO_HOME, 11L)));
 
@@ -161,7 +163,7 @@ class BookingServiceImplTest {
         return TimeSlot.builder()
                 .id(id)
                 .startTime(startTime)
-                .endTime(startTime.plusMinutes(30))
+                .endTime(startTime.plusHours(2))
                 .capacity(3)
                 .bookedCount(0)
                 .build();

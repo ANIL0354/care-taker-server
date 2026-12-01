@@ -1,0 +1,2 @@
+ALTER TABLE bookings
+    ADD COLUMN house_address VARCHAR(255) NOT NULL DEFAULT '';

@@ -25,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -37,6 +38,8 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class BookingServiceImpl implements BookingService {
+
+    private static final BigDecimal FARE_PER_TWO_HOUR_RIDE = new BigDecimal("800.00");
 
     private final BookingRepository bookingRepository;
     private final RideRepository rideRepository;
@@ -116,6 +119,10 @@ public class BookingServiceImpl implements BookingService {
                 .patientName(request.patientName())
                 .patientPhone(request.patientPhone())
                 .homeAddress(request.homeAddress())
+                .houseAddress(request.houseAddress())
+                .patientLatitude(request.patientLatitude())
+                .patientLongitude(request.patientLongitude())
+                .totalFare(FARE_PER_TWO_HOUR_RIDE.multiply(BigDecimal.valueOf(requestedRides.size())))
                 .mobilityNeed(request.mobilityNeed())
                 .notes(request.notes())
                 .status(BookingStatus.CONFIRMED)
@@ -134,5 +141,28 @@ public class BookingServiceImpl implements BookingService {
         }
 
         return bookingMapper.toResponse(booking, hospital.getName(), rideResponses);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<BookingResponse> listForCaretaker(String caretakerEmail) {
+        List<Booking> bookings = bookingRepository.findByCaretaker_EmailOrderByCreatedAtDesc(caretakerEmail);
+        if (bookings.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> bookingIds = bookings.stream().map(Booking::getId).toList();
+        Map<Long, List<RideResponse>> ridesByBooking = rideRepository.findAllByBookingIds(bookingIds).stream()
+                .collect(Collectors.groupingBy(
+                        ride -> ride.getBooking().getId(),
+                        LinkedHashMap::new,
+                        Collectors.mapping(rideMapper::toResponse, Collectors.toList())));
+
+        return bookings.stream()
+                .map(booking -> bookingMapper.toResponse(
+                        booking,
+                        booking.getHospital().getName(),
+                        ridesByBooking.getOrDefault(booking.getId(), List.of())))
+                .toList();
     }
 }

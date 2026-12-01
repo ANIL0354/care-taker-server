@@ -3,6 +3,8 @@ package com.careride.booking.dto;
 import com.careride.booking.entity.MobilityNeed;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -18,8 +20,14 @@ public record BookingRequest(
         @NotBlank String patientName,
         @Schema(description = "Patient 10-digit phone number", example = "9876543211")
         @NotBlank @Pattern(regexp = "\\d{10}", message = "Patient phone must be a 10-digit number") String patientPhone,
-        @Schema(description = "Patient pickup/drop home address", example = "12 Main Street, Bengaluru")
+        @Schema(description = "Patient pickup/drop area or landmark address", example = "Sector 12, Chandigarh")
         @NotBlank String homeAddress,
+        @Schema(description = "Complete house address", example = "House 245, Block C, Sector 12")
+        @NotBlank String houseAddress,
+        @Schema(description = "Patient location latitude selected on the map", example = "30.7415")
+        @NotNull @DecimalMin("-90.0") @DecimalMax("90.0") Double patientLatitude,
+        @Schema(description = "Patient location longitude selected on the map", example = "76.7685")
+        @NotNull @DecimalMin("-180.0") @DecimalMax("180.0") Double patientLongitude,
         @Schema(description = "Patient mobility requirement", example = "WALKING")
         @NotNull MobilityNeed mobilityNeed,
         @Schema(description = "Optional booking notes", example = "Need wheelchair assistance")

@@ -19,6 +19,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
@@ -50,6 +51,18 @@ public class Booking {
 
     @Column(name = "home_address", nullable = false)
     private String homeAddress;
+
+    @Column(name = "house_address", nullable = false)
+    private String houseAddress;
+
+    @Column(name = "patient_latitude")
+    private Double patientLatitude;
+
+    @Column(name = "patient_longitude")
+    private Double patientLongitude;
+
+    @Column(name = "total_fare", nullable = false, precision = 10, scale = 2)
+    private BigDecimal totalFare;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "mobility_need", nullable = false)

@@ -36,6 +36,10 @@ Authorization: Bearer {{token}}
 GET {{baseUrl}}/api/slots?date=2026-11-25
 Authorization: Bearer {{token}}
 
+### List my bookings (newest first)
+GET {{baseUrl}}/api/bookings
+Authorization: Bearer {{token}}
+
 ### One-way booking
 POST {{baseUrl}}/api/bookings
 Content-Type: application/json
@@ -45,7 +49,10 @@ Authorization: Bearer {{token}}
   "hospitalId": 1,
   "patientName": "Asha Verma",
   "patientPhone": "9876543211",
-  "homeAddress": "12 Main Street, Bengaluru",
+  "homeAddress": "Sector 12, Chandigarh",
+  "houseAddress": "House 245, Block C",
+  "patientLatitude": 30.7415,
+  "patientLongitude": 76.7685,
   "mobilityNeed": "WALKING",
   "notes": "",
   "rides": [
@@ -62,7 +69,10 @@ Authorization: Bearer {{token}}
   "hospitalId": 1,
   "patientName": "Asha Verma",
   "patientPhone": "9876543211",
-  "homeAddress": "12 Main Street, Bengaluru",
+  "homeAddress": "Sector 12, Chandigarh",
+  "houseAddress": "House 245, Block C",
+  "patientLatitude": 30.7415,
+  "patientLongitude": 76.7685,
   "mobilityNeed": "WHEELCHAIR",
   "notes": "Need wheelchair",
   "rides": [

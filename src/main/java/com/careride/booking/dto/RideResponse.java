@@ -11,7 +11,7 @@ public record RideResponse(
         Direction direction,
         @Schema(description = "Ride start time", example = "2026-11-28T08:00:00")
         LocalDateTime startTime,
-        @Schema(description = "Ride end time", example = "2026-11-28T08:30:00")
+        @Schema(description = "Ride end time", example = "2026-11-28T10:00:00")
         LocalDateTime endTime
 ) {
 }

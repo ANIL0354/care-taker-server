@@ -14,10 +14,13 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/bookings")
@@ -26,6 +29,20 @@ import org.springframework.web.bind.annotation.RestController;
 public class BookingController {
 
     private final BookingService bookingService;
+
+    @GetMapping
+    @PreAuthorize("hasRole('CARETAKER')")
+    @Operation(summary = "List my bookings", description = "Returns all bookings for the authenticated caretaker, newest first. Requires CARETAKER role and JWT Bearer token.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Bookings returned successfully"),
+            @ApiResponse(responseCode = "401", description = "Authentication required",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Authenticated user is not a CARETAKER",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public List<BookingResponse> listMine(@io.swagger.v3.oas.annotations.Parameter(hidden = true) Authentication authentication) {
+        return bookingService.listForCaretaker(authentication.getName());
+    }
 
     @PostMapping
     @PreAuthorize("hasRole('CARETAKER')")

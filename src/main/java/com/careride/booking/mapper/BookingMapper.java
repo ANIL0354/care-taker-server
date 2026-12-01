@@ -16,8 +16,14 @@ public interface BookingMapper {
     @Mapping(target = "patientName", source = "booking.patientName")
     @Mapping(target = "patientPhone", source = "booking.patientPhone")
     @Mapping(target = "homeAddress", source = "booking.homeAddress")
+    @Mapping(target = "houseAddress", source = "booking.houseAddress")
+    @Mapping(target = "patientLatitude", source = "booking.patientLatitude")
+    @Mapping(target = "patientLongitude", source = "booking.patientLongitude")
+    @Mapping(target = "totalFare", source = "booking.totalFare")
     @Mapping(target = "mobilityNeed", source = "booking.mobilityNeed")
     @Mapping(target = "rides", source = "rides")
     @Mapping(target = "status", source = "booking.status")
+    @Mapping(target = "notes", source = "booking.notes")
+    @Mapping(target = "createdAt", source = "booking.createdAt")
     BookingResponse toResponse(Booking booking, String hospitalName, List<RideResponse> rides);
 }
