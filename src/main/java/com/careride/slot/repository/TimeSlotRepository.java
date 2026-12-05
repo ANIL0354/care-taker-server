@@ -27,4 +27,9 @@ public interface TimeSlotRepository extends JpaRepository<TimeSlot, Long> {
     @Query("update TimeSlot s set s.bookedCount = s.bookedCount + 1 " +
             "where s.id = :id and s.bookedCount < s.capacity")
     int incrementBookedCount(@Param("id") Long id);
+
+    @Modifying(flushAutomatically = true)
+    @Query("update TimeSlot s set s.bookedCount = s.bookedCount - 1 " +
+            "where s.id = :id and s.bookedCount > 0")
+    int decrementBookedCount(@Param("id") Long id);
 }

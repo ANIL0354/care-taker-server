@@ -25,6 +25,7 @@
         <jjwt.version>0.12.6</jjwt.version>
         <postgresql.version>42.7.14</postgresql.version>
         <springdoc.version>2.5.0</springdoc.version>
+        <razorpay.version>1.4.8</razorpay.version>
     </properties>
 
     <dependencies>
@@ -89,6 +90,12 @@
             <version>${springdoc.version}</version>
         </dependency>
         <dependency>
+            <groupId>com.razorpay</groupId>
+            <artifactId>razorpay-java</artifactId>
+            <version>${razorpay.version}</version>
+        </dependency>
+        <dependency>
+
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
             <optional>true</optional>

@@ -2,12 +2,19 @@ package com.careride.booking.service;
 
 import com.careride.booking.dto.BookingRequest;
 import com.careride.booking.dto.BookingResponse;
+import com.careride.booking.dto.PendingBooking;
 
 import java.util.List;
 
 public interface BookingService {
 
-    BookingResponse book(String caretakerEmail, BookingRequest request);
+    PendingBooking createPending(String caretakerEmail, BookingRequest request);
+
+    BookingResponse confirmPaid(Long bookingId);
+
+    void cancelPending(String caretakerEmail, Long bookingId);
+
+    void releasePending(Long bookingId);
 
     List<BookingResponse> listForCaretaker(String caretakerEmail);
 }

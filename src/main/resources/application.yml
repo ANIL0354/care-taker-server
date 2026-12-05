@@ -43,6 +43,14 @@ security:
   jwt:
     secret: ${JWT_SECRET:}
 
+razorpay:
+  key-id: ${RAZORPAY_KEY_ID:}
+  key-secret: ${RAZORPAY_KEY_SECRET:}
+  webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+  currency: ${RAZORPAY_CURRENCY:INR}
+  company-name: ${RAZORPAY_COMPANY_NAME:CareRide}
+  pending-ttl-minutes: ${RAZORPAY_PENDING_TTL_MINUTES:20}
+
 logging:
   level:
     com.careride: DEBUG

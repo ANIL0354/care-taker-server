@@ -9,9 +9,12 @@ Spring Boot 3.2.x / Java 17 backend for caretakers who book patient transport to
 - `GET /api/hospitals` — lists hospitals
 - `GET /api/slots?date=yyyy-MM-dd` — lists future pickup slots with remaining capacity
 - `GET /api/bookings` — lists the authenticated caretaker's bookings with statuses, newest first
-- `POST /api/bookings` — books one ride or a round trip for a patient, stores the patient map coordinates, and charges ₹800 per 2-hour ride
+- `POST /api/payments/orders` — reserves slots, creates a `PENDING_PAYMENT` booking, and returns a Razorpay order
+- `POST /api/payments/verify` — verifies the Razorpay signature and marks the booking and rides `CONFIRMED`
+- `POST /api/payments/{bookingId}/cancel` — cancels a pending booking and releases the reserved slots
+- `POST /api/payments/webhook` — public Razorpay webhook that reconciles captured or failed payments
 
-No cancel, reschedule, payments, driver app, tracking, or notifications.
+Each ride costs ₹800 per 2-hour slot. Slots are held while checkout is open and are released if payment is abandoned for `RAZORPAY_PENDING_TTL_MINUTES` (default 20 minutes). No reschedule, driver app, tracking, or notifications.
 
 ## Prerequisites
 
@@ -29,6 +32,12 @@ No cancel, reschedule, payments, driver app, tracking, or notifications.
 | `DB_URL` | no | Neon JDBC URL without `user` or `password` parameters |
 | `DB_USERNAME` | no | `neondb_owner` |
 | `DB_PASSWORD` | yes | set it in your shell, never in source control |
+| `RAZORPAY_KEY_ID` | yes (payments) | `rzp_test_xxxxxxxxxxxx` from the Razorpay dashboard |
+| `RAZORPAY_KEY_SECRET` | yes (payments) | Razorpay key secret, never commit it |
+| `RAZORPAY_WEBHOOK_SECRET` | yes (webhooks) | secret configured on the webhook endpoint |
+| `RAZORPAY_CURRENCY` | no | `INR` |
+| `RAZORPAY_COMPANY_NAME` | no | `CareRide` |
+| `RAZORPAY_PENDING_TTL_MINUTES` | no | `20` |
 
 If `JWT_SECRET` is not set, the app logs a warning and uses an ephemeral key: it starts, but tokens stop working after a restart. Always set it in production. In IntelliJ, add `JWT_SECRET` under Run → Edit Configurations → Environment variables.
 
@@ -54,7 +63,8 @@ Flyway applies `V1__init.sql` and `V2__seed.sql`: three hospitals, one admin
 (`admin@careride.com` / `Admin@123`). `V3` adds Tricity hospitals; `V4` replaces
 future 30-minute slots with 2-hour slots from 06:00 to 20:00 for the next 14 days
 with capacity 3; `V5` adds patient latitude/longitude and the ₹800-per-2-hour-ride
-fare to bookings; `V6` adds the complete house address. Hibernate uses `ddl-auto: validate`.
+fare to bookings; `V6` adds the complete house address; `V7` adds the payment statuses
+and the `payments` table. Hibernate uses `ddl-auto: validate`.
 The migrations are PostgreSQL-specific; if the target database already has a
 Flyway history from MySQL, use a fresh database or repair that history.
 
@@ -105,20 +115,30 @@ curl -s "$BASE/api/slots?date=$DATE" -H "Authorization: Bearer $TOKEN"
 # 5. List my previous bookings
 curl -s "$BASE/api/bookings" -H "Authorization: Bearer $TOKEN"
 
-# 6. One-way booking
-curl -s -X POST "$BASE/api/bookings" \
+# 6. Create a Razorpay order (reserves the slot and returns bookingId/orderId)
+curl -s -X POST "$BASE/api/payments/orders" \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"hospitalId":1,"patientName":"Asha Verma","patientPhone":"9876543211","homeAddress":"Sector 12, Chandigarh","houseAddress":"House 245, Block C","patientLatitude":30.7415,"patientLongitude":76.7685,"mobilityNeed":"WALKING","notes":"","rides":[{"direction":"HOME_TO_HOSPITAL","slotId":10}]}'
 
-# 7. Round trip (return slot must start after the pickup slot ends)
-curl -s -X POST "$BASE/api/bookings" \
+# 7. After Razorpay Checkout returns, verify the payment and confirm the booking
+curl -s -X POST "$BASE/api/payments/verify" \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
-  -d '{"hospitalId":1,"patientName":"Asha Verma","patientPhone":"9876543211","homeAddress":"Sector 12, Chandigarh","houseAddress":"House 245, Block C","patientLatitude":30.7415,"patientLongitude":76.7685,"mobilityNeed":"WHEELCHAIR","notes":"Need wheelchair","rides":[{"direction":"HOME_TO_HOSPITAL","slotId":10},{"direction":"HOSPITAL_TO_HOME","slotId":16}]}'
+  -d '{"bookingId":100,"razorpayOrderId":"order_REPLACE_ME","razorpayPaymentId":"pay_REPLACE_ME","razorpaySignature":"REPLACE_ME"}'
 ```
 
 Also see `api-requests.http`.
+
+## Payments (Razorpay)
+
+1. The app calls `POST /api/payments/orders` with the booking body. The backend validates the slots, increments `booked_count`, creates a `PENDING_PAYMENT` booking and rides, then creates a Razorpay order for `totalFare * 100` paise. The response contains `bookingId`, `razorpayOrderId`, `razorpayKeyId`, `amount`, and `currency`.
+2. The app opens Razorpay Checkout with those values (native WebView on device, checkout.js on web).
+3. On success, the app calls `POST /api/payments/verify` with the Razorpay IDs and signature. The backend verifies `HMAC_SHA256(order_id|payment_id)` using `RAZORPAY_KEY_SECRET`, marks the payment `PAID`, and confirms the booking.
+4. Configure a Razorpay webhook to `POST /api/payments/webhook` for `payment.captured`, `payment.failed`, and `order.paid`. The endpoint is public but validates the `X-Razorpay-Signature` header using `RAZORPAY_WEBHOOK_SECRET`.
+5. If checkout is dismissed, the app calls `POST /api/payments/{bookingId}/cancel`. A scheduled job also releases abandoned `PENDING_PAYMENT` bookings after `RAZORPAY_PENDING_TTL_MINUTES`.
+
+Use test-mode keys (`rzp_test_...`) during development. The key secret and webhook secret stay on the server; the app only receives the publishable `razorpayKeyId`.
 
 ## Tests
 

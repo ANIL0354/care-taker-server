@@ -40,8 +40,9 @@ Authorization: Bearer {{token}}
 GET {{baseUrl}}/api/bookings
 Authorization: Bearer {{token}}
 
-### One-way booking
-POST {{baseUrl}}/api/bookings
+### One-way checkout: create a Razorpay order (reserves the slot)
+# @name createOrder
+POST {{baseUrl}}/api/payments/orders
 Content-Type: application/json
 Authorization: Bearer {{token}}
 
@@ -60,8 +61,11 @@ Authorization: Bearer {{token}}
   ]
 }
 
-### Round-trip booking
-POST {{baseUrl}}/api/bookings
+@bookingId = {{createOrder.response.body.bookingId}}
+@razorpayOrderId = {{createOrder.response.body.razorpayOrderId}}
+
+### Round-trip checkout: create a Razorpay order
+POST {{baseUrl}}/api/payments/orders
 Content-Type: application/json
 Authorization: Bearer {{token}}
 
@@ -80,3 +84,20 @@ Authorization: Bearer {{token}}
     {"direction": "HOSPITAL_TO_HOME", "slotId": {{returnSlotId}}}
   ]
 }
+
+### Verify payment returned by Razorpay Checkout
+# Replace the placeholder values with the IDs and signature from checkout.
+POST {{baseUrl}}/api/payments/verify
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "bookingId": {{bookingId}},
+  "razorpayOrderId": "{{razorpayOrderId}}",
+  "razorpayPaymentId": "pay_REPLACE_ME",
+  "razorpaySignature": "REPLACE_ME"
+}
+
+### Cancel a pending booking (releases the reserved slot)
+POST {{baseUrl}}/api/payments/{{bookingId}}/cancel
+Authorization: Bearer {{token}}

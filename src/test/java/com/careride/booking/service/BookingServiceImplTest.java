@@ -2,6 +2,7 @@ package com.careride.booking.service;
 
 import com.careride.booking.dto.BookingRequest;
 import com.careride.booking.dto.BookingResponse;
+import com.careride.booking.dto.PendingBooking;
 import com.careride.booking.dto.RideRequest;
 import com.careride.booking.dto.RideResponse;
 import com.careride.booking.entity.Booking;
@@ -9,6 +10,7 @@ import com.careride.booking.entity.BookingStatus;
 import com.careride.booking.entity.Direction;
 import com.careride.booking.entity.MobilityNeed;
 import com.careride.booking.entity.Ride;
+import com.careride.booking.entity.RideStatus;
 import com.careride.booking.mapper.BookingMapper;
 import com.careride.booking.mapper.RideMapper;
 import com.careride.booking.repository.BookingRepository;
@@ -66,12 +68,12 @@ class BookingServiceImplTest {
     private BookingServiceImpl service;
 
     @Test
-    void booksOneWayTrip() {
+    void createsPendingOneWayTripAndReservesSlot() {
         TimeSlot slot = slot(10L, LocalDateTime.now().plusHours(1));
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(caretaker()));
         when(hospitalRepository.findById(2L)).thenReturn(Optional.of(hospital()));
         when(timeSlotRepository.findById(10L)).thenReturn(Optional.of(slot));
-        when(rideRepository.existsBySlotIdAndBooking_Caretaker_Email(10L, EMAIL)).thenReturn(false);
+        when(rideRepository.existsBySlotIdAndBooking_Caretaker_EmailAndStatusNot(10L, EMAIL, RideStatus.CANCELLED)).thenReturn(false);
         when(timeSlotRepository.incrementBookedCount(10L)).thenReturn(1);
         when(bookingRepository.save(any(Booking.class))).thenAnswer(invocation -> {
             Booking booking = invocation.getArgument(0);
@@ -79,6 +81,41 @@ class BookingServiceImplTest {
             return booking;
         });
         when(rideRepository.save(any(Ride.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        PendingBooking pending = service.createPending(EMAIL, new BookingRequest(
+                2L, "Asha Verma", "9876543210", "12 Main Street", "House 12", 30.7415, 76.7685, MobilityNeed.WALKING, "None",
+                List.of(new RideRequest(Direction.HOME_TO_HOSPITAL, 10L))));
+
+        assertThat(pending.id()).isEqualTo(100L);
+        assertThat(pending.patientName()).isEqualTo("Asha Verma");
+        assertThat(pending.hospitalName()).isEqualTo("City General Hospital");
+        assertThat(pending.totalFare()).isEqualByComparingTo("800.00");
+        verify(timeSlotRepository).incrementBookedCount(10L);
+        verify(bookingRepository).save(any(Booking.class));
+        verify(rideRepository).save(any(Ride.class));
+    }
+
+    @Test
+    void confirmsPendingBooking() {
+        TimeSlot slot = slot(10L, LocalDateTime.now().plusHours(1));
+        Booking booking = Booking.builder()
+                .id(100L)
+                .caretaker(caretaker())
+                .hospital(hospital())
+                .patientName("Asha Verma")
+                .patientPhone("9876543210")
+                .homeAddress("12 Main Street")
+                .houseAddress("House 12")
+                .totalFare(new BigDecimal("800.00"))
+                .mobilityNeed(MobilityNeed.WALKING)
+                .status(BookingStatus.PENDING_PAYMENT)
+                .createdAt(LocalDateTime.now())
+                .build();
+        Ride ride = Ride.builder().id(5L).booking(booking).slot(slot)
+                .direction(Direction.HOME_TO_HOSPITAL).status(RideStatus.PENDING_PAYMENT).build();
+
+        when(bookingRepository.findDetailedById(100L)).thenReturn(Optional.of(booking));
+        when(rideRepository.findByBooking_Id(100L)).thenReturn(List.of(ride));
         when(rideMapper.toResponse(any(Ride.class))).thenReturn(
                 new RideResponse(Direction.HOME_TO_HOSPITAL, slot.getStartTime(), slot.getEndTime()));
         when(bookingMapper.toResponse(any(Booking.class), eq("City General Hospital"), anyList()))
@@ -86,15 +123,34 @@ class BookingServiceImplTest {
                         "12 Main Street", "House 12", 30.7415, 76.7685, new BigDecimal("800.00"),
                         MobilityNeed.WALKING, List.of(), BookingStatus.CONFIRMED, "None", LocalDateTime.of(2026, 11, 28, 7, 30)));
 
-        BookingResponse response = service.book(EMAIL, new BookingRequest(
-                2L, "Asha Verma", "9876543210", "12 Main Street", "House 12", 30.7415, 76.7685, MobilityNeed.WALKING, "None",
-                List.of(new RideRequest(Direction.HOME_TO_HOSPITAL, 10L))));
+        BookingResponse response = service.confirmPaid(100L);
 
-        assertThat(response.id()).isEqualTo(100L);
-        assertThat(response.patientName()).isEqualTo("Asha Verma");
         assertThat(response.status()).isEqualTo(BookingStatus.CONFIRMED);
-        verify(timeSlotRepository).incrementBookedCount(10L);
-        verify(bookingRepository).save(any(Booking.class));
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+        assertThat(ride.getStatus()).isEqualTo(RideStatus.CONFIRMED);
+        verify(bookingRepository).save(booking);
+    }
+
+    @Test
+    void cancellationReleasesReservedSlot() {
+        TimeSlot slot = slot(10L, LocalDateTime.now().plusHours(1));
+        Booking booking = Booking.builder()
+                .id(100L)
+                .caretaker(caretaker())
+                .hospital(hospital())
+                .status(BookingStatus.PENDING_PAYMENT)
+                .build();
+        Ride ride = Ride.builder().id(5L).booking(booking).slot(slot)
+                .direction(Direction.HOME_TO_HOSPITAL).status(RideStatus.PENDING_PAYMENT).build();
+
+        when(bookingRepository.findByIdAndCaretaker_Email(100L, EMAIL)).thenReturn(Optional.of(booking));
+        when(rideRepository.findByBooking_Id(100L)).thenReturn(List.of(ride));
+
+        service.cancelPending(EMAIL, 100L);
+
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.CANCELLED);
+        assertThat(ride.getStatus()).isEqualTo(RideStatus.CANCELLED);
+        verify(timeSlotRepository).decrementBookedCount(10L);
     }
 
     @Test
@@ -103,10 +159,10 @@ class BookingServiceImplTest {
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(caretaker()));
         when(hospitalRepository.findById(2L)).thenReturn(Optional.of(hospital()));
         when(timeSlotRepository.findById(10L)).thenReturn(Optional.of(slot));
-        when(rideRepository.existsBySlotIdAndBooking_Caretaker_Email(10L, EMAIL)).thenReturn(false);
+        when(rideRepository.existsBySlotIdAndBooking_Caretaker_EmailAndStatusNot(10L, EMAIL, RideStatus.CANCELLED)).thenReturn(false);
         when(timeSlotRepository.incrementBookedCount(10L)).thenReturn(0);
 
-        assertThatThrownBy(() -> service.book(EMAIL, new BookingRequest(
+        assertThatThrownBy(() -> service.createPending(EMAIL, new BookingRequest(
                 2L, "Asha Verma", "9876543210", "12 Main Street", "House 12", 30.7415, 76.7685, MobilityNeed.WALKING, null,
                 List.of(new RideRequest(Direction.HOME_TO_HOSPITAL, 10L)))))
                 .isInstanceOf(SlotFullException.class)
@@ -123,15 +179,15 @@ class BookingServiceImplTest {
         when(hospitalRepository.findById(2L)).thenReturn(Optional.of(hospital()));
         when(timeSlotRepository.findById(10L)).thenReturn(Optional.of(outbound));
         when(timeSlotRepository.findById(11L)).thenReturn(Optional.of(inbound));
-        when(rideRepository.existsBySlotIdAndBooking_Caretaker_Email(10L, EMAIL)).thenReturn(false);
-        when(rideRepository.existsBySlotIdAndBooking_Caretaker_Email(11L, EMAIL)).thenReturn(false);
+        when(rideRepository.existsBySlotIdAndBooking_Caretaker_EmailAndStatusNot(10L, EMAIL, RideStatus.CANCELLED)).thenReturn(false);
+        when(rideRepository.existsBySlotIdAndBooking_Caretaker_EmailAndStatusNot(11L, EMAIL, RideStatus.CANCELLED)).thenReturn(false);
 
         BookingRequest request = new BookingRequest(2L, "Asha Verma", "9876543210", "12 Main Street", "House 12",
                 30.7415, 76.7685, MobilityNeed.WHEELCHAIR, "", List.of(
                 new RideRequest(Direction.HOME_TO_HOSPITAL, 10L),
                 new RideRequest(Direction.HOSPITAL_TO_HOME, 11L)));
 
-        assertThatThrownBy(() -> service.book(EMAIL, request))
+        assertThatThrownBy(() -> service.createPending(EMAIL, request))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Return slot must start after the pickup slot ends");
 

@@ -1,5 +1,8 @@
 package com.careride.booking.entity;
 
 public enum BookingStatus {
-    CONFIRMED
+    PENDING_PAYMENT,
+    CONFIRMED,
+    PAYMENT_FAILED,
+    CANCELLED
 }

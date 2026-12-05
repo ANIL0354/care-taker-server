@@ -2,6 +2,7 @@ package com.careride.booking.service;
 
 import com.careride.booking.dto.BookingRequest;
 import com.careride.booking.dto.BookingResponse;
+import com.careride.booking.dto.PendingBooking;
 import com.careride.booking.dto.RideRequest;
 import com.careride.booking.dto.RideResponse;
 import com.careride.booking.entity.Booking;
@@ -51,68 +52,17 @@ public class BookingServiceImpl implements BookingService {
 
     @Override
     @Transactional
-    public BookingResponse book(String caretakerEmail, BookingRequest request) {
-        List<RideRequest> requestedRides = request.rides();
-        if (requestedRides == null || requestedRides.isEmpty() || requestedRides.size() > 2) {
-            throw new IllegalArgumentException("A booking must have one or two rides");
-        }
-
-        Set<Direction> directions = requestedRides.stream()
-                .map(RideRequest::direction)
-                .collect(Collectors.toSet());
-        if (directions.size() != requestedRides.size()) {
-            throw new IllegalArgumentException("The two rides must have different directions");
-        }
-
-        Set<Long> slotIds = new LinkedHashSet<>();
-        for (RideRequest rideRequest : requestedRides) {
-            if (!slotIds.add(rideRequest.slotId())) {
-                throw new IllegalArgumentException("A caretaker cannot book two rides in the same slot");
-            }
-        }
-
+    public PendingBooking createPending(String caretakerEmail, BookingRequest request) {
+        List<RideRequest> requestedRides = validateRides(request);
         User caretaker = userRepository.findByEmail(caretakerEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Caretaker not found"));
         Hospital hospital = hospitalRepository.findById(request.hospitalId())
                 .orElseThrow(() -> new ResourceNotFoundException("Hospital not found"));
 
-        LocalDateTime now = LocalDateTime.now();
-        Map<Long, TimeSlot> slots = new LinkedHashMap<>();
-        for (Long slotId : slotIds) {
-            TimeSlot slot = timeSlotRepository.findById(slotId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Slot not found: " + slotId));
-            if (!slot.getStartTime().isAfter(now)) {
-                throw new IllegalArgumentException("Slot has already started");
-            }
-            if (rideRepository.existsBySlotIdAndBooking_Caretaker_Email(slotId, caretakerEmail)) {
-                throw new IllegalArgumentException("You already have a ride in this slot");
-            }
-            slots.put(slotId, slot);
-        }
+        Map<Long, TimeSlot> slots = reserveSlots(caretakerEmail, requestedRides);
+        List<RideRequest> rides = request.rides();
 
-        if (directions.contains(Direction.HOME_TO_HOSPITAL) && directions.contains(Direction.HOSPITAL_TO_HOME)) {
-            RideRequest outbound = requestedRides.stream()
-                    .filter(rideRequest -> rideRequest.direction() == Direction.HOME_TO_HOSPITAL)
-                    .findFirst()
-                    .orElseThrow();
-            RideRequest inbound = requestedRides.stream()
-                    .filter(rideRequest -> rideRequest.direction() == Direction.HOSPITAL_TO_HOME)
-                    .findFirst()
-                    .orElseThrow();
-            TimeSlot outboundSlot = slots.get(outbound.slotId());
-            TimeSlot inboundSlot = slots.get(inbound.slotId());
-            if (!inboundSlot.getStartTime().isAfter(outboundSlot.getEndTime())) {
-                throw new IllegalArgumentException("Return slot must start after the pickup slot ends");
-            }
-        }
-
-        for (Long slotId : slotIds) {
-            int updated = timeSlotRepository.incrementBookedCount(slotId);
-            if (updated == 0) {
-                throw new SlotFullException("Slot is full: " + slotId);
-            }
-        }
-
+        BigDecimal totalFare = FARE_PER_TWO_HOUR_RIDE.multiply(BigDecimal.valueOf(rides.size()));
         Booking booking = bookingRepository.save(Booking.builder()
                 .caretaker(caretaker)
                 .hospital(hospital)
@@ -122,25 +72,48 @@ public class BookingServiceImpl implements BookingService {
                 .houseAddress(request.houseAddress())
                 .patientLatitude(request.patientLatitude())
                 .patientLongitude(request.patientLongitude())
-                .totalFare(FARE_PER_TWO_HOUR_RIDE.multiply(BigDecimal.valueOf(requestedRides.size())))
+                .totalFare(totalFare)
                 .mobilityNeed(request.mobilityNeed())
                 .notes(request.notes())
-                .status(BookingStatus.CONFIRMED)
+                .status(BookingStatus.PENDING_PAYMENT)
                 .createdAt(LocalDateTime.now())
                 .build());
 
-        List<RideResponse> rideResponses = new ArrayList<>();
-        for (RideRequest rideRequest : requestedRides) {
-            Ride ride = rideRepository.save(Ride.builder()
+        for (RideRequest rideRequest : rides) {
+            rideRepository.save(Ride.builder()
                     .booking(booking)
                     .direction(rideRequest.direction())
                     .slot(slots.get(rideRequest.slotId()))
-                    .status(RideStatus.CONFIRMED)
+                    .status(RideStatus.PENDING_PAYMENT)
                     .build());
-            rideResponses.add(rideMapper.toResponse(ride));
         }
 
-        return bookingMapper.toResponse(booking, hospital.getName(), rideResponses);
+        return new PendingBooking(booking.getId(), totalFare, hospital.getName(),
+                request.patientName(), request.patientPhone());
+    }
+
+    @Override
+    @Transactional
+    public BookingResponse confirmPaid(Long bookingId) {
+        Booking booking = bookingRepository.findDetailedById(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+        return confirm(booking);
+    }
+
+    @Override
+    @Transactional
+    public void cancelPending(String caretakerEmail, Long bookingId) {
+        Booking booking = bookingRepository.findByIdAndCaretaker_Email(bookingId, caretakerEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+        cancel(booking);
+    }
+
+    @Override
+    @Transactional
+    public void releasePending(Long bookingId) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+        cancel(booking);
     }
 
     @Override
@@ -164,5 +137,122 @@ public class BookingServiceImpl implements BookingService {
                         booking.getHospital().getName(),
                         ridesByBooking.getOrDefault(booking.getId(), List.of())))
                 .toList();
+    }
+
+    private List<RideRequest> validateRides(BookingRequest request) {
+        List<RideRequest> requestedRides = request.rides();
+        if (requestedRides == null || requestedRides.isEmpty() || requestedRides.size() > 2) {
+            throw new IllegalArgumentException("A booking must have one or two rides");
+        }
+
+        Set<Direction> directions = requestedRides.stream()
+                .map(RideRequest::direction)
+                .collect(Collectors.toSet());
+        if (directions.size() != requestedRides.size()) {
+            throw new IllegalArgumentException("The two rides must have different directions");
+        }
+
+        Set<Long> slotIds = new LinkedHashSet<>();
+        for (RideRequest rideRequest : requestedRides) {
+            if (!slotIds.add(rideRequest.slotId())) {
+                throw new IllegalArgumentException("A caretaker cannot book two rides in the same slot");
+            }
+        }
+        return requestedRides;
+    }
+
+    private Map<Long, TimeSlot> reserveSlots(String caretakerEmail, List<RideRequest> requestedRides) {
+        Set<Long> slotIds = new LinkedHashSet<>();
+        for (RideRequest rideRequest : requestedRides) {
+            slotIds.add(rideRequest.slotId());
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        Map<Long, TimeSlot> slots = new LinkedHashMap<>();
+        for (Long slotId : slotIds) {
+            TimeSlot slot = timeSlotRepository.findById(slotId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Slot not found: " + slotId));
+            if (!slot.getStartTime().isAfter(now)) {
+                throw new IllegalArgumentException("Slot has already started");
+            }
+            if (rideRepository.existsBySlotIdAndBooking_Caretaker_EmailAndStatusNot(
+                    slotId, caretakerEmail, RideStatus.CANCELLED)) {
+                throw new IllegalArgumentException("You already have a ride in this slot");
+            }
+            slots.put(slotId, slot);
+        }
+
+        Set<Direction> directions = requestedRides.stream()
+                .map(RideRequest::direction)
+                .collect(Collectors.toSet());
+        if (directions.contains(Direction.HOME_TO_HOSPITAL) && directions.contains(Direction.HOSPITAL_TO_HOME)) {
+            RideRequest outbound = requestedRides.stream()
+                    .filter(rideRequest -> rideRequest.direction() == Direction.HOME_TO_HOSPITAL)
+                    .findFirst()
+                    .orElseThrow();
+            RideRequest inbound = requestedRides.stream()
+                    .filter(rideRequest -> rideRequest.direction() == Direction.HOSPITAL_TO_HOME)
+                    .findFirst()
+                    .orElseThrow();
+            TimeSlot outboundSlot = slots.get(outbound.slotId());
+            TimeSlot inboundSlot = slots.get(inbound.slotId());
+            if (!inboundSlot.getStartTime().isAfter(outboundSlot.getEndTime())) {
+                throw new IllegalArgumentException("Return slot must start after the pickup slot ends");
+            }
+        }
+
+        for (Long slotId : slotIds) {
+            int updated = timeSlotRepository.incrementBookedCount(slotId);
+            if (updated == 0) {
+                throw new SlotFullException("Slot is full: " + slotId);
+            }
+        }
+        return slots;
+    }
+
+    private BookingResponse confirm(Booking booking) {
+        if (booking.getStatus() == BookingStatus.CONFIRMED) {
+            return toResponse(booking);
+        }
+        if (booking.getStatus() != BookingStatus.PENDING_PAYMENT) {
+            throw new IllegalArgumentException("Booking " + booking.getId() + " is not awaiting payment");
+        }
+
+        List<Ride> rides = rideRepository.findByBooking_Id(booking.getId());
+        for (Ride ride : rides) {
+            ride.setStatus(RideStatus.CONFIRMED);
+        }
+        booking.setStatus(BookingStatus.CONFIRMED);
+        bookingRepository.save(booking);
+        return toResponse(booking, rides);
+    }
+
+    private void cancel(Booking booking) {
+        if (booking.getStatus() == BookingStatus.CANCELLED) {
+            return;
+        }
+        if (booking.getStatus() != BookingStatus.PENDING_PAYMENT) {
+            throw new IllegalArgumentException("Only bookings awaiting payment can be cancelled");
+        }
+
+        List<Ride> rides = rideRepository.findByBooking_Id(booking.getId());
+        for (Ride ride : rides) {
+            ride.setStatus(RideStatus.CANCELLED);
+            timeSlotRepository.decrementBookedCount(ride.getSlot().getId());
+        }
+        booking.setStatus(BookingStatus.CANCELLED);
+        bookingRepository.save(booking);
+    }
+
+    private BookingResponse toResponse(Booking booking) {
+        return toResponse(booking, rideRepository.findByBooking_Id(booking.getId()));
+    }
+
+    private BookingResponse toResponse(Booking booking, List<Ride> rides) {
+        List<RideResponse> rideResponses = new ArrayList<>();
+        for (Ride ride : rides) {
+            rideResponses.add(rideMapper.toResponse(ride));
+        }
+        return bookingMapper.toResponse(booking, booking.getHospital().getName(), rideResponses);
     }
 }
