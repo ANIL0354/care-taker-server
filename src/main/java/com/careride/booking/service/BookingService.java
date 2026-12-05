@@ -12,6 +12,8 @@ public interface BookingService {
 
     BookingResponse confirmPaid(Long bookingId);
 
+    BookingResponse confirmCash(String caretakerEmail, BookingRequest request);
+
     void cancelPending(String caretakerEmail, Long bookingId);
 
     void releasePending(Long bookingId);

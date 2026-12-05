@@ -102,6 +102,15 @@ public class BookingServiceImpl implements BookingService {
 
     @Override
     @Transactional
+    public BookingResponse confirmCash(String caretakerEmail, BookingRequest request) {
+        PendingBooking pending = createPending(caretakerEmail, request);
+        Booking booking = bookingRepository.findDetailedById(pending.id())
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+        return confirm(booking);
+    }
+
+    @Override
+    @Transactional
     public void cancelPending(String caretakerEmail, Long bookingId) {
         Booking booking = bookingRepository.findByIdAndCaretaker_Email(bookingId, caretakerEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
