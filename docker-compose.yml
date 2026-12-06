@@ -1,12 +1,19 @@
+
 services:
   app:
     build: .
     container_name: careride-app
+    restart: unless-stopped
     environment:
-      DB_URL: "${DB_URL:-jdbc:postgresql://ep-small-sunset-biow9eic-pooler.c-5.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channelBinding=require}"
-      DB_USERNAME: "${DB_USERNAME:-neondb_owner}"
-      DB_PASSWORD: "${DB_PASSWORD}"
-      JWT_SECRET: "${JWT_SECRET}"
-      JWT_EXPIRATION_MS: "${JWT_EXPIRATION_MS:-3600000}"
+      DB_URL: ${DB_URL}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-3600000}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET}
+      RAZORPAY_CURRENCY: INR
+      RAZORPAY_COMPANY_NAME: CareRide
     ports:
       - "8080:8080"
