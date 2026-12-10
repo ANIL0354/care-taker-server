@@ -28,6 +28,24 @@ Content-Type: application/json
   "password": "{{caretakerPassword}}"
 }
 
+### Forgot password (emails an OTP if the account exists)
+POST {{baseUrl}}/api/auth/forgot-password
+Content-Type: application/json
+
+{
+  "email": "{{caretakerEmail}}"
+}
+
+### Reset password with OTP
+POST {{baseUrl}}/api/auth/reset-password
+Content-Type: application/json
+
+{
+  "email": "{{caretakerEmail}}",
+  "otp": "123456",
+  "newPassword": "NewPassword@123"
+}
+
 ### List hospitals
 GET {{baseUrl}}/api/hospitals
 Authorization: Bearer {{token}}

@@ -6,6 +6,8 @@ Spring Boot 3.2.x / Java 17 backend for caretakers who book patient transport to
 
 - `POST /api/auth/signup` — registers a `CARETAKER` (role is never accepted from the request)
 - `POST /api/auth/login` — returns a signed JWT
+- `POST /api/auth/forgot-password` — emails a one-time password if the account exists (always returns a generic message)
+- `POST /api/auth/reset-password` — validates the OTP and sets a new password
 - `GET /api/hospitals` — lists hospitals
 - `GET /api/slots?date=yyyy-MM-dd` — lists future pickup slots with remaining capacity
 - `GET /api/bookings` — lists the authenticated caretaker's bookings with statuses, newest first
@@ -38,6 +40,16 @@ Each ride costs ₹800 per 2-hour slot. Slots are held while checkout is open an
 | `RAZORPAY_CURRENCY` | no | `INR` |
 | `RAZORPAY_COMPANY_NAME` | no | `CareRide` |
 | `RAZORPAY_PENDING_TTL_MINUTES` | no | `20` |
+| `MAIL_HOST` | yes (password reset) | `smtp.gmail.com` |
+| `MAIL_PORT` | no | `587` |
+| `MAIL_USERNAME` | yes (password reset) | SMTP username / sender address |
+| `MAIL_PASSWORD` | yes (password reset) | SMTP password or app password |
+| `MAIL_FROM` | no | defaults to `MAIL_USERNAME` |
+| `PASSWORD_RESET_OTP_LENGTH` | no | `6` |
+| `PASSWORD_RESET_OTP_EXPIRY_MINUTES` | no | `10` |
+| `PASSWORD_RESET_MAX_ATTEMPTS` | no | `5` |
+
+When `MAIL_HOST`/`MAIL_FROM` are not set, the app still runs; the password reset OTP is written to the server log instead of being emailed (handy for local development).
 
 If `JWT_SECRET` is not set, the app logs a warning and uses an ephemeral key: it starts, but tokens stop working after a restart. Always set it in production. In IntelliJ, add `JWT_SECRET` under Run → Edit Configurations → Environment variables.
 
@@ -64,7 +76,7 @@ Flyway applies `V1__init.sql` and `V2__seed.sql`: three hospitals, one admin
 future 30-minute slots with 2-hour slots from 06:00 to 20:00 for the next 14 days
 with capacity 3; `V5` adds patient latitude/longitude and the ₹800-per-2-hour-ride
 fare to bookings; `V6` adds the complete house address; `V7` adds the payment statuses
-and the `payments` table. Hibernate uses `ddl-auto: validate`.
+and the `payments` table; `V8` adds the `password_reset_otps` table. Hibernate uses `ddl-auto: validate`.
 The migrations are PostgreSQL-specific; if the target database already has a
 Flyway history from MySQL, use a fresh database or repair that history.
 
