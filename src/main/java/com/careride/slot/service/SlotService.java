@@ -8,4 +8,6 @@ import java.util.List;
 public interface SlotService {
 
     List<SlotResponse> getAvailableSlots(LocalDate date);
+
+    int generateUpcomingSlots(int daysAhead, int capacity);
 }

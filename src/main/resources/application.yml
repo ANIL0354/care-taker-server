@@ -36,6 +36,9 @@ spring:
             enable: true
 
 management:
+  health:
+    mail:
+      enabled: ${MAIL_HEALTH_ENABLED:false}
   endpoints:
     web:
       exposure:
@@ -69,6 +72,12 @@ razorpay:
   currency: ${RAZORPAY_CURRENCY:INR}
   company-name: ${RAZORPAY_COMPANY_NAME:CareRide}
   pending-ttl-minutes: ${RAZORPAY_PENDING_TTL_MINUTES:20}
+
+slot:
+  generation:
+    days-ahead: ${SLOT_GENERATION_DAYS_AHEAD:5}
+    capacity: ${SLOT_GENERATION_CAPACITY:3}
+    cron: "${SLOT_GENERATION_CRON:0 5 0 * * *}"
 
 logging:
   level:

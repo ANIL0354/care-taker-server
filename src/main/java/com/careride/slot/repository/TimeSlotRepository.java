@@ -11,6 +11,8 @@ import java.util.List;
 
 public interface TimeSlotRepository extends JpaRepository<TimeSlot, Long> {
 
+    boolean existsByStartTime(LocalDateTime startTime);
+
     @Query("""
             select s from TimeSlot s
             where s.startTime > :now

@@ -18,6 +18,10 @@ Spring Boot 3.2.x / Java 17 backend for caretakers who book patient transport to
 
 Each ride costs ₹800 per 2-hour slot. Slots are held while checkout is open and are released if payment is abandoned for `RAZORPAY_PENDING_TTL_MINUTES` (default 20 minutes). No reschedule, driver app, tracking, or notifications.
 
+## Slot generation
+
+Slots are 2-hour windows starting at 06:00, 08:00, 10:00, 12:00, 14:00 and 16:00 (ending at 18:00), each with capacity 3. A `SlotGenerationJob` keeps the next `SLOT_GENERATION_DAYS_AHEAD` days (default 5, including today) populated with these predefined windows. It runs once on startup and then daily at `SLOT_GENERATION_CRON` (default 00:05). Generation is idempotent: existing `slot_start` values are skipped.
+
 ## Prerequisites
 
 - JDK 17
@@ -48,6 +52,9 @@ Each ride costs ₹800 per 2-hour slot. Slots are held while checkout is open an
 | `PASSWORD_RESET_OTP_LENGTH` | no | `6` |
 | `PASSWORD_RESET_OTP_EXPIRY_MINUTES` | no | `10` |
 | `PASSWORD_RESET_MAX_ATTEMPTS` | no | `5` |
+| `SLOT_GENERATION_DAYS_AHEAD` | no | `5` (today through the next 4 days) |
+| `SLOT_GENERATION_CAPACITY` | no | `3` |
+| `SLOT_GENERATION_CRON` | no | `0 5 0 * * *` (daily at 00:05) |
 
 When `MAIL_HOST`/`MAIL_FROM` are not set, the app still runs; the password reset OTP is written to the server log instead of being emailed (handy for local development).
 
