@@ -56,8 +56,11 @@ public class BookingServiceImpl implements BookingService {
         List<RideRequest> requestedRides = validateRides(request);
         User caretaker = userRepository.findByEmail(caretakerEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Caretaker not found"));
-        Hospital hospital = hospitalRepository.findById(request.hospitalId())
-                .orElseThrow(() -> new ResourceNotFoundException("Hospital not found"));
+        Hospital hospital = null;
+        if (request.hospitalId() != null) {
+            hospital = hospitalRepository.findById(request.hospitalId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Hospital not found"));
+        }
 
         Map<Long, TimeSlot> slots = reserveSlots(caretakerEmail, requestedRides);
         List<RideRequest> rides = request.rides();
@@ -72,6 +75,10 @@ public class BookingServiceImpl implements BookingService {
                 .houseAddress(request.houseAddress())
                 .patientLatitude(request.patientLatitude())
                 .patientLongitude(request.patientLongitude())
+                .dropAddress(request.dropAddress())
+                .dropHouseAddress(request.dropHouseAddress())
+                .dropLatitude(request.dropLatitude())
+                .dropLongitude(request.dropLongitude())
                 .totalFare(totalFare)
                 .mobilityNeed(request.mobilityNeed())
                 .notes(request.notes())
@@ -88,7 +95,8 @@ public class BookingServiceImpl implements BookingService {
                     .build());
         }
 
-        return new PendingBooking(booking.getId(), totalFare, hospital.getName(),
+        String placeName = hospital != null ? hospital.getName() : request.dropAddress();
+        return new PendingBooking(booking.getId(), totalFare, placeName,
                 request.patientName(), request.patientPhone());
     }
 
@@ -143,7 +151,7 @@ public class BookingServiceImpl implements BookingService {
         return bookings.stream()
                 .map(booking -> bookingMapper.toResponse(
                         booking,
-                        booking.getHospital().getName(),
+                        booking.getHospital() != null ? booking.getHospital().getName() : booking.getDropAddress(),
                         ridesByBooking.getOrDefault(booking.getId(), List.of())))
                 .toList();
     }
@@ -262,6 +270,7 @@ public class BookingServiceImpl implements BookingService {
         for (Ride ride : rides) {
             rideResponses.add(rideMapper.toResponse(ride));
         }
-        return bookingMapper.toResponse(booking, booking.getHospital().getName(), rideResponses);
+        String placeName = booking.getHospital() != null ? booking.getHospital().getName() : booking.getDropAddress();
+        return bookingMapper.toResponse(booking, placeName, rideResponses);
     }
 }

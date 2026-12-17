@@ -1,0 +1,6 @@
+ALTER TABLE bookings ALTER COLUMN hospital_id DROP NOT NULL;
+
+ALTER TABLE bookings ADD COLUMN drop_address VARCHAR(255);
+ALTER TABLE bookings ADD COLUMN drop_house_address VARCHAR(255);
+ALTER TABLE bookings ADD COLUMN drop_latitude DOUBLE PRECISION;
+ALTER TABLE bookings ADD COLUMN drop_longitude DOUBLE PRECISION;

@@ -39,8 +39,8 @@ public class Booking {
     @JoinColumn(name = "caretaker_id", nullable = false)
     private User caretaker;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "hospital_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "hospital_id")
     private Hospital hospital;
 
     @Column(name = "patient_name", nullable = false)
@@ -60,6 +60,18 @@ public class Booking {
 
     @Column(name = "patient_longitude")
     private Double patientLongitude;
+
+    @Column(name = "drop_address")
+    private String dropAddress;
+
+    @Column(name = "drop_house_address")
+    private String dropHouseAddress;
+
+    @Column(name = "drop_latitude")
+    private Double dropLatitude;
+
+    @Column(name = "drop_longitude")
+    private Double dropLongitude;
 
     @Column(name = "total_fare", nullable = false, precision = 10, scale = 2)
     private BigDecimal totalFare;

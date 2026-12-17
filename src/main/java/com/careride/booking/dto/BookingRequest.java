@@ -14,20 +14,28 @@ import java.util.List;
 
 @Schema(description = "Booking request for one-way or round-trip patient transport")
 public record BookingRequest(
-        @Schema(description = "Target hospital ID", example = "1")
-        @NotNull Long hospitalId,
+        @Schema(description = "Optional hospital ID (legacy flow)", example = "1")
+        Long hospitalId,
         @Schema(description = "Patient name", example = "Asha Verma")
         @NotBlank String patientName,
         @Schema(description = "Patient 10-digit phone number", example = "9876543211")
         @NotBlank @Pattern(regexp = "\\d{10}", message = "Patient phone must be a 10-digit number") String patientPhone,
-        @Schema(description = "Patient pickup/drop area or landmark address", example = "Sector 12, Chandigarh")
+        @Schema(description = "Pickup area or landmark address", example = "Sector 12, Chandigarh")
         @NotBlank String homeAddress,
-        @Schema(description = "Complete house address", example = "House 245, Block C, Sector 12")
+        @Schema(description = "Pickup house address", example = "House 245, Block C, Sector 12")
         @NotBlank String houseAddress,
-        @Schema(description = "Patient location latitude selected on the map", example = "30.7415")
+        @Schema(description = "Pickup latitude", example = "30.7415")
         @NotNull @DecimalMin("-90.0") @DecimalMax("90.0") Double patientLatitude,
-        @Schema(description = "Patient location longitude selected on the map", example = "76.7685")
+        @Schema(description = "Pickup longitude", example = "76.7685")
         @NotNull @DecimalMin("-180.0") @DecimalMax("180.0") Double patientLongitude,
+        @Schema(description = "Drop area or landmark address", example = "PGI, Sector 12, Chandigarh")
+        @NotBlank String dropAddress,
+        @Schema(description = "Drop house/building address", example = "Gate 2, PGI")
+        @NotBlank String dropHouseAddress,
+        @Schema(description = "Drop latitude", example = "30.7670")
+        @NotNull @DecimalMin("-90.0") @DecimalMax("90.0") Double dropLatitude,
+        @Schema(description = "Drop longitude", example = "76.7750")
+        @NotNull @DecimalMin("-180.0") @DecimalMax("180.0") Double dropLongitude,
         @Schema(description = "Patient mobility requirement", example = "WALKING")
         @NotNull MobilityNeed mobilityNeed,
         @Schema(description = "Optional booking notes", example = "Need wheelchair assistance")

@@ -13,11 +13,10 @@ import java.util.Optional;
 
 public interface BookingRepository extends JpaRepository<Booking, Long> {
 
-    @EntityGraph(attributePaths = "hospital")
     List<Booking> findByCaretaker_EmailOrderByCreatedAtDesc(String email);
 
-    @EntityGraph(attributePaths = {"hospital", "caretaker"})
-    @Query("select b from Booking b where b.id = :id")
+    @EntityGraph(attributePaths = {"caretaker"})
+    @Query("select b from Booking b left join fetch b.hospital where b.id = :id")
     Optional<Booking> findDetailedById(@Param("id") Long id);
 
     Optional<Booking> findByIdAndCaretaker_Email(Long id, String email);
