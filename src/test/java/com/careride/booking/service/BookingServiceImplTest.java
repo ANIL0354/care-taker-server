@@ -91,7 +91,8 @@ class BookingServiceImplTest {
         assertThat(pending.id()).isEqualTo(100L);
         assertThat(pending.patientName()).isEqualTo("Asha Verma");
         assertThat(pending.hospitalName()).isEqualTo("City General Hospital");
-        assertThat(pending.totalFare()).isEqualByComparingTo("800.00");
+        // 800.00 base + (2.90 km * 20.00/km) = 858.00
+        assertThat(pending.totalFare()).isEqualByComparingTo("858.00");
         verify(timeSlotRepository).incrementBookedCount(10L);
         verify(bookingRepository).save(any(Booking.class));
         verify(rideRepository).save(any(Ride.class));

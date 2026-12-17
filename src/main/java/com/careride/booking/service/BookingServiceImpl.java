@@ -27,6 +27,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -41,6 +42,7 @@ import java.util.stream.Collectors;
 public class BookingServiceImpl implements BookingService {
 
     private static final BigDecimal FARE_PER_TWO_HOUR_RIDE = new BigDecimal("800.00");
+    private static final BigDecimal FARE_PER_KM = new BigDecimal("20.00");
 
     private final BookingRepository bookingRepository;
     private final RideRepository rideRepository;
@@ -65,7 +67,13 @@ public class BookingServiceImpl implements BookingService {
         Map<Long, TimeSlot> slots = reserveSlots(caretakerEmail, requestedRides);
         List<RideRequest> rides = request.rides();
 
-        BigDecimal totalFare = FARE_PER_TWO_HOUR_RIDE.multiply(BigDecimal.valueOf(rides.size()));
+        BigDecimal distanceKm = distanceKm(
+                request.patientLatitude(), request.patientLongitude(),
+                request.dropLatitude(), request.dropLongitude());
+        BigDecimal distanceFare = FARE_PER_KM.multiply(distanceKm);
+        BigDecimal perRideFare = FARE_PER_TWO_HOUR_RIDE.add(distanceFare);
+        BigDecimal totalFare = perRideFare.multiply(BigDecimal.valueOf(rides.size()))
+                .setScale(0, RoundingMode.CEILING);
         Booking booking = bookingRepository.save(Booking.builder()
                 .caretaker(caretaker)
                 .hospital(hospital)
@@ -154,6 +162,16 @@ public class BookingServiceImpl implements BookingService {
                         booking.getHospital() != null ? booking.getHospital().getName() : booking.getDropAddress(),
                         ridesByBooking.getOrDefault(booking.getId(), List.of())))
                 .toList();
+    }
+
+    static BigDecimal distanceKm(double lat1, double lon1, double lat2, double lon2) {
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLon = Math.toRadians(lon2 - lon1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+                * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        double km = 2 * 6371.0 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return BigDecimal.valueOf(km).setScale(2, RoundingMode.HALF_UP);
     }
 
     private List<RideRequest> validateRides(BookingRequest request) {
