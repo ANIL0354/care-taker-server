@@ -1,58 +1,44 @@
-debug: true
-
 spring:
-  application:
-    name: care-ride
   datasource:
-    url: ${DB_URL:}
-    username: ${DB_USERNAME:}
-    password: ${DB_PASSWORD:}
-    driver-class-name: org.postgresql.Driver
+    url: jdbc:h2:mem:careride;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
   jpa:
     open-in-view: false
     hibernate:
-      ddl-auto: validate
+      ddl-auto: create-drop
     properties:
       hibernate:
-        dialect: org.hibernate.dialect.PostgreSQLDialect
+        dialect: org.hibernate.dialect.H2Dialect
   flyway:
-    enabled: true
-    locations: classpath:db/migration
+    enabled: false
+  mail:
+    host:
 
 management:
-  endpoints:
-    web:
-      exposure:
-        include: health,info
-  endpoint:
-    health:
-      show-details: always
-  info:
-    env:
-      enabled: true
-
-info:
-  app:
-    name: care-ride
+  health:
+    mail:
+      enabled: false
 
 app:
   jwt:
-    expiration-ms: ${JWT_EXPIRATION_MS:3600000}
+    expiration-ms: 3600000
 
 security:
   jwt:
-    secret: ${JWT_SECRET:}
+    secret: dGVzdC1zZWNyZXQtdGhhdC1pcy1hdC1sZWFzdC0zMi1ieXRlcy1sb25n
 
 razorpay:
-  key-id: ${RAZORPAY_KEY_ID:}
-  key-secret: ${RAZORPAY_KEY_SECRET:}
-  webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
-  currency: ${RAZORPAY_CURRENCY:INR}
-  company-name: ${RAZORPAY_COMPANY_NAME:CareRide}
-  pending-ttl-minutes: ${RAZORPAY_PENDING_TTL_MINUTES:20}
+  key-id: ""
+  key-secret: ""
+  webhook-secret: ""
+  currency: INR
+  company-name: CareRide
+  pending-ttl-minutes: 20
 
-logging:
-  level:
-    com.careride: DEBUG
-    org.hibernate.SQL: DEBUG
-    org.flywaydb: DEBUG
+slot:
+  generation:
+    days-ahead: 0
+    capacity: 3
+    cron: "0 0 0 1 1 *"

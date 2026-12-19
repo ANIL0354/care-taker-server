@@ -83,13 +83,16 @@ class BookingServiceImplTest {
         when(rideRepository.save(any(Ride.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         PendingBooking pending = service.createPending(EMAIL, new BookingRequest(
-                2L, "Asha Verma", "9876543210", "12 Main Street", "House 12", 30.7415, 76.7685, MobilityNeed.WALKING, "None",
+                2L, "Asha Verma", "9876543210", "12 Main Street", "House 12", 30.7415, 76.7685,
+                "PGI, Sector 12, Chandigarh", "Gate 2, PGI", 30.7670, 76.7750,
+                MobilityNeed.WALKING, "None",
                 List.of(new RideRequest(Direction.HOME_TO_HOSPITAL, 10L))));
 
         assertThat(pending.id()).isEqualTo(100L);
         assertThat(pending.patientName()).isEqualTo("Asha Verma");
         assertThat(pending.hospitalName()).isEqualTo("City General Hospital");
-        assertThat(pending.totalFare()).isEqualByComparingTo("800.00");
+        // 800.00 base + (2.90 km * 20.00/km) = 858.00
+        assertThat(pending.totalFare()).isEqualByComparingTo("858.00");
         verify(timeSlotRepository).incrementBookedCount(10L);
         verify(bookingRepository).save(any(Booking.class));
         verify(rideRepository).save(any(Ride.class));
@@ -120,7 +123,9 @@ class BookingServiceImplTest {
                 new RideResponse(Direction.HOME_TO_HOSPITAL, slot.getStartTime(), slot.getEndTime()));
         when(bookingMapper.toResponse(any(Booking.class), eq("City General Hospital"), anyList()))
                 .thenReturn(new BookingResponse(100L, "City General Hospital", "Asha Verma", "9876543210",
-                        "12 Main Street", "House 12", 30.7415, 76.7685, new BigDecimal("800.00"),
+                        "12 Main Street", "House 12", 30.7415, 76.7685,
+                        "PGI, Sector 12, Chandigarh", "Gate 2, PGI", 30.7670, 76.7750,
+                        new BigDecimal("800.00"),
                         MobilityNeed.WALKING, List.of(), BookingStatus.CONFIRMED, "None", LocalDateTime.of(2026, 11, 28, 7, 30)));
 
         BookingResponse response = service.confirmPaid(100L);
@@ -163,7 +168,9 @@ class BookingServiceImplTest {
         when(timeSlotRepository.incrementBookedCount(10L)).thenReturn(0);
 
         assertThatThrownBy(() -> service.createPending(EMAIL, new BookingRequest(
-                2L, "Asha Verma", "9876543210", "12 Main Street", "House 12", 30.7415, 76.7685, MobilityNeed.WALKING, null,
+                2L, "Asha Verma", "9876543210", "12 Main Street", "House 12", 30.7415, 76.7685,
+                "PGI, Sector 12, Chandigarh", "Gate 2, PGI", 30.7670, 76.7750,
+                MobilityNeed.WALKING, null,
                 List.of(new RideRequest(Direction.HOME_TO_HOSPITAL, 10L)))))
                 .isInstanceOf(SlotFullException.class)
                 .hasMessage("Slot is full: 10");
@@ -183,7 +190,9 @@ class BookingServiceImplTest {
         when(rideRepository.existsBySlotIdAndBooking_Caretaker_EmailAndStatusNot(11L, EMAIL, RideStatus.CANCELLED)).thenReturn(false);
 
         BookingRequest request = new BookingRequest(2L, "Asha Verma", "9876543210", "12 Main Street", "House 12",
-                30.7415, 76.7685, MobilityNeed.WHEELCHAIR, "", List.of(
+                30.7415, 76.7685,
+                "PGI, Sector 12, Chandigarh", "Gate 2, PGI", 30.7670, 76.7750,
+                MobilityNeed.WHEELCHAIR, "", List.of(
                 new RideRequest(Direction.HOME_TO_HOSPITAL, 10L),
                 new RideRequest(Direction.HOSPITAL_TO_HOME, 11L)));
 

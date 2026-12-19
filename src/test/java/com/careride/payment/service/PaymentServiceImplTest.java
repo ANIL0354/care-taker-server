@@ -133,7 +133,9 @@ class PaymentServiceImplTest {
 
     private BookingResponse confirmedResponse() {
         return new BookingResponse(BOOKING_ID, "City General Hospital", "Asha Verma", "9876543211",
-                "12 Main Street", "House 12", 30.7415, 76.7685, new java.math.BigDecimal("800.00"),
+                "12 Main Street", "House 12", 30.7415, 76.7685,
+                "PGI, Sector 12, Chandigarh", "Gate 2, PGI", 30.7670, 76.7750,
+                new java.math.BigDecimal("800.00"),
                 com.careride.booking.entity.MobilityNeed.WALKING, java.util.List.of(),
                 BookingStatus.CONFIRMED, null, LocalDateTime.now());
     }
