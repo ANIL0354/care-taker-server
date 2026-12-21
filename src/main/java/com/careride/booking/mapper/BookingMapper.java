@@ -29,5 +29,6 @@ public interface BookingMapper {
     @Mapping(target = "status", source = "booking.status")
     @Mapping(target = "notes", source = "booking.notes")
     @Mapping(target = "createdAt", source = "booking.createdAt")
+    @Mapping(target = "assignedTo", source = "booking.assignedTo")
     BookingResponse toResponse(Booking booking, String hospitalName, List<RideResponse> rides);
 }

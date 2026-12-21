@@ -144,24 +144,31 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional(readOnly = true)
     public List<BookingResponse> listForCaretaker(String caretakerEmail) {
-        List<Booking> bookings = bookingRepository.findByCaretaker_EmailOrderByCreatedAtDesc(caretakerEmail);
-        if (bookings.isEmpty()) {
-            return List.of();
-        }
+        return toResponses(bookingRepository.findByCaretaker_EmailOrderByCreatedAtDesc(caretakerEmail));
+    }
 
-        List<Long> bookingIds = bookings.stream().map(Booking::getId).toList();
-        Map<Long, List<RideResponse>> ridesByBooking = rideRepository.findAllByBookingIds(bookingIds).stream()
-                .collect(Collectors.groupingBy(
-                        ride -> ride.getBooking().getId(),
-                        LinkedHashMap::new,
-                        Collectors.mapping(rideMapper::toResponse, Collectors.toList())));
+    @Override
+    @Transactional(readOnly = true)
+    public List<BookingResponse> listAllForAdmin() {
+        return toResponses(bookingRepository.findAllByOrderByCreatedAtDesc());
+    }
 
-        return bookings.stream()
-                .map(booking -> bookingMapper.toResponse(
-                        booking,
-                        booking.getHospital() != null ? booking.getHospital().getName() : booking.getDropAddress(),
-                        ridesByBooking.getOrDefault(booking.getId(), List.of())))
-                .toList();
+    @Override
+    @Transactional
+    public BookingResponse assignOrder(Long bookingId, String assignedTo) {
+        Booking booking = findBooking(bookingId);
+        booking.setAssignedTo(assignedTo.trim());
+        bookingRepository.save(booking);
+        return toResponse(booking);
+    }
+
+    @Override
+    @Transactional
+    public BookingResponse updateOrderStatus(Long bookingId, BookingStatus status) {
+        Booking booking = findBooking(bookingId);
+        booking.setStatus(status);
+        bookingRepository.save(booking);
+        return toResponse(booking);
     }
 
     static BigDecimal distanceKm(double lat1, double lon1, double lat2, double lon2) {
@@ -277,6 +284,31 @@ public class BookingServiceImpl implements BookingService {
         }
         booking.setStatus(BookingStatus.CANCELLED);
         bookingRepository.save(booking);
+    }
+
+    private Booking findBooking(Long bookingId) {
+        return bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+    }
+
+    private List<BookingResponse> toResponses(List<Booking> bookings) {
+        if (bookings.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> bookingIds = bookings.stream().map(Booking::getId).toList();
+        Map<Long, List<RideResponse>> ridesByBooking = rideRepository.findAllByBookingIds(bookingIds).stream()
+                .collect(Collectors.groupingBy(
+                        ride -> ride.getBooking().getId(),
+                        LinkedHashMap::new,
+                        Collectors.mapping(rideMapper::toResponse, Collectors.toList())));
+
+        return bookings.stream()
+                .map(booking -> bookingMapper.toResponse(
+                        booking,
+                        booking.getHospital() != null ? booking.getHospital().getName() : booking.getDropAddress(),
+                        ridesByBooking.getOrDefault(booking.getId(), List.of())))
+                .toList();
     }
 
     private BookingResponse toResponse(Booking booking) {

@@ -126,7 +126,8 @@ class BookingServiceImplTest {
                         "12 Main Street", "House 12", 30.7415, 76.7685,
                         "PGI, Sector 12, Chandigarh", "Gate 2, PGI", 30.7670, 76.7750,
                         new BigDecimal("800.00"),
-                        MobilityNeed.WALKING, List.of(), BookingStatus.CONFIRMED, "None", LocalDateTime.of(2026, 11, 28, 7, 30)));
+                        MobilityNeed.WALKING, List.of(), BookingStatus.CONFIRMED, "None",
+                        LocalDateTime.of(2026, 11, 28, 7, 30), null));
 
         BookingResponse response = service.confirmPaid(100L);
 
@@ -202,6 +203,74 @@ class BookingServiceImplTest {
 
         verify(timeSlotRepository, never()).incrementBookedCount(anyLong());
         verify(bookingRepository, never()).save(any(Booking.class));
+    }
+
+    @Test
+    void listsAllOrdersForAdmin() {
+        Booking booking = Booking.builder()
+                .id(100L)
+                .caretaker(caretaker())
+                .hospital(hospital())
+                .status(BookingStatus.CONFIRMED)
+                .createdAt(LocalDateTime.now())
+                .build();
+        BookingResponse response = confirmedResponse();
+
+        when(bookingRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(booking));
+        when(rideRepository.findAllByBookingIds(List.of(100L))).thenReturn(List.of());
+        when(bookingMapper.toResponse(booking, "City General Hospital", List.of())).thenReturn(response);
+
+        assertThat(service.listAllForAdmin()).containsExactly(response);
+    }
+
+    @Test
+    void assignsEmployeeToOrder() {
+        Booking booking = Booking.builder()
+                .id(100L)
+                .caretaker(caretaker())
+                .status(BookingStatus.CONFIRMED)
+                .build();
+
+        when(bookingRepository.findById(100L)).thenReturn(Optional.of(booking));
+        when(bookingRepository.save(booking)).thenReturn(booking);
+        when(rideRepository.findByBooking_Id(100L)).thenReturn(List.of());
+        when(bookingMapper.toResponse(eq(booking), eq(null), anyList())).thenReturn(confirmedResponse("Ravi Kumar"));
+
+        service.assignOrder(100L, "  Ravi Kumar  ");
+
+        assertThat(booking.getAssignedTo()).isEqualTo("Ravi Kumar");
+        verify(bookingRepository).save(booking);
+    }
+
+    @Test
+    void updatesOrderStatus() {
+        Booking booking = Booking.builder()
+                .id(100L)
+                .caretaker(caretaker())
+                .status(BookingStatus.CONFIRMED)
+                .build();
+
+        when(bookingRepository.findById(100L)).thenReturn(Optional.of(booking));
+        when(bookingRepository.save(booking)).thenReturn(booking);
+        when(rideRepository.findByBooking_Id(100L)).thenReturn(List.of());
+        when(bookingMapper.toResponse(eq(booking), eq(null), anyList())).thenReturn(confirmedResponse(null));
+
+        service.updateOrderStatus(100L, BookingStatus.CANCELLED);
+
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.CANCELLED);
+        verify(bookingRepository).save(booking);
+    }
+
+    private BookingResponse confirmedResponse() {
+        return confirmedResponse(null);
+    }
+
+    private BookingResponse confirmedResponse(String assignedTo) {
+        return new BookingResponse(100L, "City General Hospital", "Asha Verma", "9876543210",
+                "12 Main Street", "House 12", 30.7415, 76.7685,
+                "PGI, Sector 12, Chandigarh", "Gate 2, PGI", 30.7670, 76.7750,
+                new BigDecimal("800.00"), MobilityNeed.WALKING, List.of(), BookingStatus.CONFIRMED, "None",
+                LocalDateTime.of(2026, 11, 28, 7, 30), assignedTo);
     }
 
     private User caretaker() {

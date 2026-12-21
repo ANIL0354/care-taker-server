@@ -15,6 +15,9 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 
     List<Booking> findByCaretaker_EmailOrderByCreatedAtDesc(String email);
 
+    @EntityGraph(attributePaths = {"caretaker", "hospital"})
+    List<Booking> findAllByOrderByCreatedAtDesc();
+
     @EntityGraph(attributePaths = {"caretaker"})
     @Query("select b from Booking b left join fetch b.hospital where b.id = :id")
     Optional<Booking> findDetailedById(@Param("id") Long id);
