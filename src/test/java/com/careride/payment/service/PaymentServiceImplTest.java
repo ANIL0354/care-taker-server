@@ -1,6 +1,7 @@
 package com.careride.payment.service;
 
 import com.careride.booking.dto.BookingResponse;
+import com.careride.booking.dto.PaymentMode;
 import com.careride.booking.entity.Booking;
 import com.careride.booking.entity.BookingStatus;
 import com.careride.booking.service.BookingService;

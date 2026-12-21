@@ -3,6 +3,7 @@ package com.careride.booking.service;
 import com.careride.booking.dto.BookingRequest;
 import com.careride.booking.dto.BookingResponse;
 import com.careride.booking.dto.PendingBooking;
+import com.careride.booking.dto.PaymentMode;
 import com.careride.booking.dto.RideRequest;
 import com.careride.booking.dto.RideResponse;
 import com.careride.booking.entity.Booking;
@@ -18,6 +19,8 @@ import com.careride.common.exception.ResourceNotFoundException;
 import com.careride.common.exception.SlotFullException;
 import com.careride.hospital.entity.Hospital;
 import com.careride.hospital.repository.HospitalRepository;
+import com.careride.payment.entity.PaymentStatus;
+import com.careride.payment.repository.PaymentRepository;
 import com.careride.slot.entity.TimeSlot;
 import com.careride.slot.repository.TimeSlotRepository;
 import com.careride.user.entity.User;
@@ -50,6 +53,7 @@ public class BookingServiceImpl implements BookingService {
     private final TimeSlotRepository timeSlotRepository;
     private final HospitalRepository hospitalRepository;
     private final UserRepository userRepository;
+    private final PaymentRepository paymentRepository;
     private final BookingMapper bookingMapper;
     private final RideMapper rideMapper;
 
@@ -326,12 +330,15 @@ public class BookingServiceImpl implements BookingService {
                         ride -> ride.getBooking().getId(),
                         LinkedHashMap::new,
                         Collectors.mapping(rideMapper::toResponse, Collectors.toList())));
+        Set<Long> prepaidBookingIds = paymentRepository.findBookingIdsByStatusAndBookingIdIn(
+                PaymentStatus.PAID, bookingIds);
 
         return bookings.stream()
                 .map(booking -> bookingMapper.toResponse(
                         booking,
                         booking.getHospital() != null ? booking.getHospital().getName() : booking.getDropAddress(),
-                        ridesByBooking.getOrDefault(booking.getId(), List.of())))
+                        ridesByBooking.getOrDefault(booking.getId(), List.of()),
+                        paymentMode(booking.getId(), prepaidBookingIds)))
                 .toList();
     }
 
@@ -345,6 +352,13 @@ public class BookingServiceImpl implements BookingService {
             rideResponses.add(rideMapper.toResponse(ride));
         }
         String placeName = booking.getHospital() != null ? booking.getHospital().getName() : booking.getDropAddress();
-        return bookingMapper.toResponse(booking, placeName, rideResponses);
+        PaymentMode paymentMode = paymentRepository.existsByBooking_IdAndStatus(booking.getId(), PaymentStatus.PAID)
+                ? PaymentMode.PREPAID
+                : PaymentMode.COLLECT;
+        return bookingMapper.toResponse(booking, placeName, rideResponses, paymentMode);
+    }
+
+    private PaymentMode paymentMode(Long bookingId, Set<Long> prepaidBookingIds) {
+        return prepaidBookingIds.contains(bookingId) ? PaymentMode.PREPAID : PaymentMode.COLLECT;
     }
 }

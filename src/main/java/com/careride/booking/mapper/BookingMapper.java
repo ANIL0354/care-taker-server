@@ -1,6 +1,7 @@
 package com.careride.booking.mapper;
 
 import com.careride.booking.dto.BookingResponse;
+import com.careride.booking.dto.PaymentMode;
 import com.careride.booking.dto.RideResponse;
 import com.careride.booking.entity.Booking;
 import org.mapstruct.Mapper;
@@ -30,5 +31,6 @@ public interface BookingMapper {
     @Mapping(target = "notes", source = "booking.notes")
     @Mapping(target = "createdAt", source = "booking.createdAt")
     @Mapping(target = "assignedTo", source = "booking.assignedTo")
-    BookingResponse toResponse(Booking booking, String hospitalName, List<RideResponse> rides);
+    @Mapping(target = "paymentMode", source = "paymentMode")
+    BookingResponse toResponse(Booking booking, String hospitalName, List<RideResponse> rides, PaymentMode paymentMode);
 }

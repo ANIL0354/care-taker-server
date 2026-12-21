@@ -3,6 +3,7 @@ package com.careride.booking.service;
 import com.careride.booking.dto.BookingRequest;
 import com.careride.booking.dto.BookingResponse;
 import com.careride.booking.dto.PendingBooking;
+import com.careride.booking.dto.PaymentMode;
 import com.careride.booking.dto.RideRequest;
 import com.careride.booking.dto.RideResponse;
 import com.careride.booking.entity.Booking;
@@ -19,6 +20,8 @@ import com.careride.common.exception.ResourceNotFoundException;
 import com.careride.common.exception.SlotFullException;
 import com.careride.hospital.entity.Hospital;
 import com.careride.hospital.repository.HospitalRepository;
+import com.careride.payment.entity.PaymentStatus;
+import com.careride.payment.repository.PaymentRepository;
 import com.careride.slot.entity.TimeSlot;
 import com.careride.slot.repository.TimeSlotRepository;
 import com.careride.user.entity.Role;
@@ -34,6 +37,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -60,6 +64,8 @@ class BookingServiceImplTest {
     private HospitalRepository hospitalRepository;
     @Mock
     private UserRepository userRepository;
+    @Mock
+    private PaymentRepository paymentRepository;
     @Mock
     private BookingMapper bookingMapper;
     @Mock
@@ -122,13 +128,13 @@ class BookingServiceImplTest {
         when(rideRepository.findByBooking_Id(100L)).thenReturn(List.of(ride));
         when(rideMapper.toResponse(any(Ride.class))).thenReturn(
                 new RideResponse(Direction.HOME_TO_HOSPITAL, slot.getStartTime(), slot.getEndTime()));
-        when(bookingMapper.toResponse(any(Booking.class), eq("City General Hospital"), anyList()))
+        when(bookingMapper.toResponse(any(Booking.class), eq("City General Hospital"), anyList(), any(PaymentMode.class)))
                 .thenReturn(new BookingResponse(100L, "City General Hospital", "Asha Verma", "9876543210",
                         "12 Main Street", "House 12", 30.7415, 76.7685,
                         "PGI, Sector 12, Chandigarh", "Gate 2, PGI", 30.7670, 76.7750,
                         new BigDecimal("800.00"),
                         MobilityNeed.WALKING, List.of(), BookingStatus.CONFIRMED, "None",
-                        LocalDateTime.of(2026, 11, 28, 7, 30), null));
+                        LocalDateTime.of(2026, 11, 28, 7, 30), null, PaymentMode.PREPAID));
 
         BookingResponse response = service.confirmPaid(100L);
 
@@ -219,7 +225,7 @@ class BookingServiceImplTest {
 
         when(bookingRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(booking));
         when(rideRepository.findAllByBookingIds(List.of(100L))).thenReturn(List.of());
-        when(bookingMapper.toResponse(booking, "City General Hospital", List.of())).thenReturn(response);
+        when(bookingMapper.toResponse(booking, "City General Hospital", List.of(), any(PaymentMode.class))).thenReturn(response);
 
         assertThat(service.listAllForAdmin()).containsExactly(response);
     }
@@ -235,7 +241,7 @@ class BookingServiceImplTest {
         when(bookingRepository.findById(100L)).thenReturn(Optional.of(booking));
         when(bookingRepository.save(booking)).thenReturn(booking);
         when(rideRepository.findByBooking_Id(100L)).thenReturn(List.of());
-        when(bookingMapper.toResponse(eq(booking), eq(null), anyList())).thenReturn(confirmedResponse("Ravi Kumar"));
+        when(bookingMapper.toResponse(eq(booking), eq(null), anyList(), any(PaymentMode.class))).thenReturn(confirmedResponse("Ravi Kumar"));
 
         service.assignOrder(100L, "  Ravi Kumar  ");
 
@@ -254,7 +260,7 @@ class BookingServiceImplTest {
         when(bookingRepository.findById(100L)).thenReturn(Optional.of(booking));
         when(bookingRepository.save(booking)).thenReturn(booking);
         when(rideRepository.findByBooking_Id(100L)).thenReturn(List.of());
-        when(bookingMapper.toResponse(eq(booking), eq(null), anyList())).thenReturn(confirmedResponse(null));
+        when(bookingMapper.toResponse(eq(booking), eq(null), anyList(), any(PaymentMode.class))).thenReturn(confirmedResponse(null));
 
         service.updateOrderStatus(100L, BookingStatus.ASSIGNED_PARTNER);
 
@@ -272,7 +278,7 @@ class BookingServiceImplTest {
         when(bookingRepository.findAssignedToPartner("Partner Name", "partner@example.com"))
                 .thenReturn(List.of(booking));
         when(rideRepository.findAllByBookingIds(List.of(100L))).thenReturn(List.of());
-        when(bookingMapper.toResponse(booking, "City General Hospital", List.of())).thenReturn(response);
+        when(bookingMapper.toResponse(booking, "City General Hospital", List.of(), any(PaymentMode.class))).thenReturn(response);
 
         assertThat(service.listAssignedForPartner(" Partner@Example.com ")).containsExactly(response);
     }
@@ -284,7 +290,7 @@ class BookingServiceImplTest {
         when(bookingRepository.findAssignedByIdToPartner(100L, "Partner Name", "partner@example.com"))
                 .thenReturn(Optional.of(booking));
         when(rideRepository.findByBooking_Id(100L)).thenReturn(List.of());
-        when(bookingMapper.toResponse(eq(booking), eq("City General Hospital"), anyList()))
+        when(bookingMapper.toResponse(eq(booking), eq("City General Hospital"), anyList(), any(PaymentMode.class)))
                 .thenReturn(confirmedResponse("Partner Name"));
 
         BookingResponse response = service.getAssignedForPartner("partner@example.com", 100L);
@@ -332,7 +338,7 @@ class BookingServiceImplTest {
                 "12 Main Street", "House 12", 30.7415, 76.7685,
                 "PGI, Sector 12, Chandigarh", "Gate 2, PGI", 30.7670, 76.7750,
                 new BigDecimal("800.00"), MobilityNeed.WALKING, List.of(), BookingStatus.CONFIRMED, "None",
-                LocalDateTime.of(2026, 11, 28, 7, 30), assignedTo);
+                LocalDateTime.of(2026, 11, 28, 7, 30), assignedTo, PaymentMode.COLLECT);
     }
 
     private User caretaker() {
