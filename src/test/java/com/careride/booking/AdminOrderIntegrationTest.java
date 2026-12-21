@@ -49,7 +49,7 @@ class AdminOrderIntegrationTest {
     void statusUpdateReturnsNotFoundForMissingOrder() throws Exception {
         mockMvc.perform(patch("/api/admin/orders/999999/status")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"status\":\"CONFIRMED\"}"))
+                        .content("{\"status\":\"WAITING_TO_BE_ASSIGNED\"}"))
                 .andExpect(status().isNotFound());
     }
 }

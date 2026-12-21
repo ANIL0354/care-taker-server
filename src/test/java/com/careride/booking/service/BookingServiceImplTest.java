@@ -255,9 +255,9 @@ class BookingServiceImplTest {
         when(rideRepository.findByBooking_Id(100L)).thenReturn(List.of());
         when(bookingMapper.toResponse(eq(booking), eq(null), anyList())).thenReturn(confirmedResponse(null));
 
-        service.updateOrderStatus(100L, BookingStatus.CANCELLED);
+        service.updateOrderStatus(100L, BookingStatus.ASSIGNED_PARTNER);
 
-        assertThat(booking.getStatus()).isEqualTo(BookingStatus.CANCELLED);
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.ASSIGNED_PARTNER);
         verify(bookingRepository).save(booking);
     }
 
