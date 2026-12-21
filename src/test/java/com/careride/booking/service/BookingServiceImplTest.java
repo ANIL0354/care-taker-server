@@ -15,6 +15,7 @@ import com.careride.booking.mapper.BookingMapper;
 import com.careride.booking.mapper.RideMapper;
 import com.careride.booking.repository.BookingRepository;
 import com.careride.booking.repository.RideRepository;
+import com.careride.common.exception.ResourceNotFoundException;
 import com.careride.common.exception.SlotFullException;
 import com.careride.hospital.entity.Hospital;
 import com.careride.hospital.repository.HospitalRepository;
@@ -259,6 +260,67 @@ class BookingServiceImplTest {
 
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.ASSIGNED_PARTNER);
         verify(bookingRepository).save(booking);
+    }
+
+    @Test
+    void listsBookingsAssignedToPartner() {
+        Booking booking = assignedBooking();
+        User partner = partner();
+        BookingResponse response = confirmedResponse("Partner Name");
+
+        when(userRepository.findByEmail("partner@example.com")).thenReturn(Optional.of(partner));
+        when(bookingRepository.findAssignedToPartner("Partner Name", "partner@example.com"))
+                .thenReturn(List.of(booking));
+        when(rideRepository.findAllByBookingIds(List.of(100L))).thenReturn(List.of());
+        when(bookingMapper.toResponse(booking, "City General Hospital", List.of())).thenReturn(response);
+
+        assertThat(service.listAssignedForPartner(" Partner@Example.com ")).containsExactly(response);
+    }
+
+    @Test
+    void getsAssignedBookingDetails() {
+        Booking booking = assignedBooking();
+        when(userRepository.findByEmail("partner@example.com")).thenReturn(Optional.of(partner()));
+        when(bookingRepository.findAssignedByIdToPartner(100L, "Partner Name", "partner@example.com"))
+                .thenReturn(Optional.of(booking));
+        when(rideRepository.findByBooking_Id(100L)).thenReturn(List.of());
+        when(bookingMapper.toResponse(eq(booking), eq("City General Hospital"), anyList()))
+                .thenReturn(confirmedResponse("Partner Name"));
+
+        BookingResponse response = service.getAssignedForPartner("partner@example.com", 100L);
+
+        assertThat(response.assignedTo()).isEqualTo("Partner Name");
+    }
+
+    @Test
+    void rejectsBookingNotAssignedToPartner() {
+        when(userRepository.findByEmail("partner@example.com")).thenReturn(Optional.of(partner()));
+        when(bookingRepository.findAssignedByIdToPartner(100L, "Partner Name", "partner@example.com"))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getAssignedForPartner("partner@example.com", 100L))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Booking not found");
+    }
+
+    private Booking assignedBooking() {
+        return Booking.builder()
+                .id(100L)
+                .caretaker(caretaker())
+                .hospital(hospital())
+                .status(BookingStatus.CONFIRMED)
+                .assignedTo("Partner Name")
+                .createdAt(LocalDateTime.of(2026, 11, 28, 7, 30))
+                .build();
+    }
+
+    private User partner() {
+        return User.builder()
+                .id(2L)
+                .name("Partner Name")
+                .email("partner@example.com")
+                .role(Role.PARTNER)
+                .build();
     }
 
     private BookingResponse confirmedResponse() {

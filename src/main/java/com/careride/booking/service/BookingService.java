@@ -26,4 +26,8 @@ public interface BookingService {
     BookingResponse assignOrder(Long bookingId, String assignedTo);
 
     BookingResponse updateOrderStatus(Long bookingId, BookingStatus status);
+
+    List<BookingResponse> listAssignedForPartner(String partnerEmail);
+
+    BookingResponse getAssignedForPartner(String partnerEmail, Long bookingId);
 }

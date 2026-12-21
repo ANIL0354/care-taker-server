@@ -33,6 +33,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -171,6 +172,23 @@ public class BookingServiceImpl implements BookingService {
         return toResponse(booking);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<BookingResponse> listAssignedForPartner(String partnerEmail) {
+        User partner = findPartner(partnerEmail);
+        return toResponses(bookingRepository.findAssignedToPartner(partner.getName(), partner.getEmail()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BookingResponse getAssignedForPartner(String partnerEmail, Long bookingId) {
+        User partner = findPartner(partnerEmail);
+        Booking booking = bookingRepository.findAssignedByIdToPartner(
+                        bookingId, partner.getName(), partner.getEmail())
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+        return toResponse(booking);
+    }
+
     static BigDecimal distanceKm(double lat1, double lon1, double lat2, double lon2) {
         double dLat = Math.toRadians(lat2 - lat1);
         double dLon = Math.toRadians(lon2 - lon1);
@@ -289,6 +307,12 @@ public class BookingServiceImpl implements BookingService {
     private Booking findBooking(Long bookingId) {
         return bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+    }
+
+    private User findPartner(String email) {
+        String normalized = email == null ? null : email.trim().toLowerCase(Locale.ROOT);
+        return userRepository.findByEmail(normalized)
+                .orElseThrow(() -> new ResourceNotFoundException("Partner not found"));
     }
 
     private List<BookingResponse> toResponses(List<Booking> bookings) {
