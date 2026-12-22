@@ -138,7 +138,8 @@ class PaymentServiceImplTest {
                 "PGI, Sector 12, Chandigarh", "Gate 2, PGI", 30.7670, 76.7750,
                 new java.math.BigDecimal("800.00"),
                 com.careride.booking.entity.MobilityNeed.WALKING, java.util.List.of(),
-                BookingStatus.CONFIRMED, null, LocalDateTime.now(), null);
+                BookingStatus.CONFIRMED, null, LocalDateTime.now(), null,
+                com.careride.booking.dto.PaymentMode.PREPAID);
     }
 
     private String hmacHex(String payload, String secret) {
