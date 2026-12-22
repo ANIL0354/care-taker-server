@@ -203,16 +203,6 @@ public class BookingServiceImpl implements BookingService {
         return BigDecimal.valueOf(km).setScale(2, RoundingMode.HALF_UP);
     }
 
-    static BigDecimal distanceKm(double lat1, double lon1, double lat2, double lon2) {
-        double dLat = Math.toRadians(lat2 - lat1);
-        double dLon = Math.toRadians(lon2 - lon1);
-        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
-                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
-                * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-        double km = 2 * 6371.0 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        return BigDecimal.valueOf(km).setScale(2, RoundingMode.HALF_UP);
-    }
-
     private List<RideRequest> validateRides(BookingRequest request) {
         List<RideRequest> requestedRides = request.rides();
         if (requestedRides == null || requestedRides.isEmpty() || requestedRides.size() > 2) {
