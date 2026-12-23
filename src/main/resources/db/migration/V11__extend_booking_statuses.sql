@@ -1,0 +1,6 @@
+ALTER TABLE bookings ALTER COLUMN status TYPE VARCHAR(30);
+
+ALTER TABLE bookings DROP CONSTRAINT chk_bookings_status;
+ALTER TABLE bookings ADD CONSTRAINT chk_bookings_status
+    CHECK (status IN ('PENDING_PAYMENT', 'CONFIRMED', 'PAYMENT_FAILED', 'CANCELLED',
+                      'WAITING_TO_BE_ASSIGNED', 'ASSIGNED_PARTNER', 'COMPLETED'));

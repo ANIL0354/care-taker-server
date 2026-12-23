@@ -3,6 +3,7 @@ package com.careride.booking.service;
 import com.careride.booking.dto.BookingRequest;
 import com.careride.booking.dto.BookingResponse;
 import com.careride.booking.dto.PendingBooking;
+import com.careride.booking.dto.PaymentMode;
 import com.careride.booking.dto.RideRequest;
 import com.careride.booking.dto.RideResponse;
 import com.careride.booking.entity.Booking;
@@ -18,6 +19,8 @@ import com.careride.common.exception.ResourceNotFoundException;
 import com.careride.common.exception.SlotFullException;
 import com.careride.hospital.entity.Hospital;
 import com.careride.hospital.repository.HospitalRepository;
+import com.careride.payment.entity.PaymentStatus;
+import com.careride.payment.repository.PaymentRepository;
 import com.careride.slot.entity.TimeSlot;
 import com.careride.slot.repository.TimeSlotRepository;
 import com.careride.user.entity.User;
@@ -33,6 +36,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -49,6 +53,7 @@ public class BookingServiceImpl implements BookingService {
     private final TimeSlotRepository timeSlotRepository;
     private final HospitalRepository hospitalRepository;
     private final UserRepository userRepository;
+    private final PaymentRepository paymentRepository;
     private final BookingMapper bookingMapper;
     private final RideMapper rideMapper;
 
@@ -144,24 +149,48 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional(readOnly = true)
     public List<BookingResponse> listForCaretaker(String caretakerEmail) {
-        List<Booking> bookings = bookingRepository.findByCaretaker_EmailOrderByCreatedAtDesc(caretakerEmail);
-        if (bookings.isEmpty()) {
-            return List.of();
-        }
+        return toResponses(bookingRepository.findByCaretaker_EmailOrderByCreatedAtDesc(caretakerEmail));
+    }
 
-        List<Long> bookingIds = bookings.stream().map(Booking::getId).toList();
-        Map<Long, List<RideResponse>> ridesByBooking = rideRepository.findAllByBookingIds(bookingIds).stream()
-                .collect(Collectors.groupingBy(
-                        ride -> ride.getBooking().getId(),
-                        LinkedHashMap::new,
-                        Collectors.mapping(rideMapper::toResponse, Collectors.toList())));
+    @Override
+    @Transactional(readOnly = true)
+    public List<BookingResponse> listAllForAdmin() {
+        return toResponses(bookingRepository.findAllByOrderByCreatedAtDesc());
+    }
 
-        return bookings.stream()
-                .map(booking -> bookingMapper.toResponse(
-                        booking,
-                        booking.getHospital() != null ? booking.getHospital().getName() : booking.getDropAddress(),
-                        ridesByBooking.getOrDefault(booking.getId(), List.of())))
-                .toList();
+    @Override
+    @Transactional
+    public BookingResponse assignOrder(Long bookingId, String assignedTo) {
+        Booking booking = findBooking(bookingId);
+        booking.setAssignedTo(assignedTo.trim());
+        bookingRepository.save(booking);
+        return toResponse(booking);
+    }
+
+    @Override
+    @Transactional
+    public BookingResponse updateOrderStatus(Long bookingId, BookingStatus status) {
+        Booking booking = findBooking(bookingId);
+        booking.setStatus(status);
+        bookingRepository.save(booking);
+        return toResponse(booking);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<BookingResponse> listAssignedForPartner(String partnerEmail) {
+        User partner = findPartner(partnerEmail);
+        return toResponses(bookingRepository.findAssignedToPartner(partner.getName(), partner.getEmail()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BookingResponse getAssignedForPartner(String partnerEmail, Long bookingId) {
+        User partner = findPartner(partnerEmail);
+        Booking booking = bookingRepository.findAssignedByIdToPartner(
+                        bookingId, partner.getName(), partner.getEmail())
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+        return toResponse(booking);
     }
 
     static BigDecimal distanceKm(double lat1, double lon1, double lat2, double lon2) {
@@ -279,6 +308,40 @@ public class BookingServiceImpl implements BookingService {
         bookingRepository.save(booking);
     }
 
+    private Booking findBooking(Long bookingId) {
+        return bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+    }
+
+    private User findPartner(String email) {
+        String normalized = email == null ? null : email.trim().toLowerCase(Locale.ROOT);
+        return userRepository.findByEmail(normalized)
+                .orElseThrow(() -> new ResourceNotFoundException("Partner not found"));
+    }
+
+    private List<BookingResponse> toResponses(List<Booking> bookings) {
+        if (bookings.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> bookingIds = bookings.stream().map(Booking::getId).toList();
+        Map<Long, List<RideResponse>> ridesByBooking = rideRepository.findAllByBookingIds(bookingIds).stream()
+                .collect(Collectors.groupingBy(
+                        ride -> ride.getBooking().getId(),
+                        LinkedHashMap::new,
+                        Collectors.mapping(rideMapper::toResponse, Collectors.toList())));
+        Set<Long> prepaidBookingIds = paymentRepository.findBookingIdsByStatusAndBookingIdIn(
+                PaymentStatus.PAID, bookingIds);
+
+        return bookings.stream()
+                .map(booking -> bookingMapper.toResponse(
+                        booking,
+                        booking.getHospital() != null ? booking.getHospital().getName() : booking.getDropAddress(),
+                        ridesByBooking.getOrDefault(booking.getId(), List.of()),
+                        paymentMode(booking.getId(), prepaidBookingIds)))
+                .toList();
+    }
+
     private BookingResponse toResponse(Booking booking) {
         return toResponse(booking, rideRepository.findByBooking_Id(booking.getId()));
     }
@@ -289,6 +352,13 @@ public class BookingServiceImpl implements BookingService {
             rideResponses.add(rideMapper.toResponse(ride));
         }
         String placeName = booking.getHospital() != null ? booking.getHospital().getName() : booking.getDropAddress();
-        return bookingMapper.toResponse(booking, placeName, rideResponses);
+        PaymentMode paymentMode = paymentRepository.existsByBooking_IdAndStatus(booking.getId(), PaymentStatus.PAID)
+                ? PaymentMode.PREPAID
+                : PaymentMode.COLLECT;
+        return bookingMapper.toResponse(booking, placeName, rideResponses, paymentMode);
+    }
+
+    private PaymentMode paymentMode(Long bookingId, Set<Long> prepaidBookingIds) {
+        return prepaidBookingIds.contains(bookingId) ? PaymentMode.PREPAID : PaymentMode.COLLECT;
     }
 }

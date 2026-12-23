@@ -45,6 +45,10 @@ public record BookingResponse(
         @Schema(description = "Booking notes", example = "Need wheelchair assistance")
         String notes,
         @Schema(description = "Booking creation timestamp", example = "2026-11-28T07:30:00")
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        @Schema(description = "Employee assigned to the booking", example = "Ravi Kumar")
+        String assignedTo,
+        @Schema(description = "Whether the fare was prepaid through Razorpay or must be collected from the customer", example = "PREPAID")
+        PaymentMode paymentMode
 ) {
 }
